@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link, useNavigate, useLocation } from 'react-router-dom'
-import { motion, AnimatePresence } from 'framer-motion'
+import { motion as Motion, AnimatePresence } from 'framer-motion'
 import {
   FiSquare,
   FiHome,
@@ -12,6 +12,7 @@ import {
   FiLayers,
 } from 'react-icons/fi'
 import { useUser } from '../../context/useUser'
+import { notifyError } from '../../utils/toast'
 
 const NAV_ITEMS = [
   { label: 'Dashboard',     path: '/dashboard', icon: FiHome   },
@@ -26,14 +27,18 @@ const AppShell = ({ children, title, subtitle, compactHeader = false }) => {
   const location = useLocation()
   const [sidebarOpen, setSidebarOpen] = useState(false)
 
-  const handleLogout = () => {
-    logout()
-    navigate('/login')
+  const handleLogout = async () => {
+    try {
+      await logout()
+      navigate('/login')
+    } catch {
+      notifyError('Could not sign out. Please try again.')
+    }
   }
 
   const initials = (user?.name || 'G').slice(0, 2).toUpperCase()
 
-  const SidebarContent = () => (
+  const sidebarContent = (
     <div className="flex h-full flex-col border-r border-neutral-800 bg-neutral-950">
       {/* Logo */}
       <Link to="/" className="flex items-center gap-2.5 px-6 pb-8 pt-10">
@@ -97,29 +102,29 @@ const AppShell = ({ children, title, subtitle, compactHeader = false }) => {
     <div className="flex min-h-screen bg-neutral-950">
       {/* ── Desktop sidebar ── */}
       <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 lg:block">
-        <SidebarContent />
+        {sidebarContent}
       </aside>
 
       {/* ── Mobile sidebar overlay ── */}
       <AnimatePresence>
         {sidebarOpen && (
           <>
-            <motion.div
+            <Motion.div
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
               className="fixed inset-0 z-40 bg-black/50 backdrop-blur-sm lg:hidden"
               onClick={() => setSidebarOpen(false)}
             />
-            <motion.aside
+            <Motion.aside
               initial={{ x: -280 }}
               animate={{ x: 0 }}
               exit={{ x: -280 }}
               transition={{ type: 'spring', damping: 30, stiffness: 300 }}
               className="fixed inset-y-0 left-0 z-50 w-64 lg:hidden"
             >
-              <SidebarContent />
-            </motion.aside>
+              {sidebarContent}
+            </Motion.aside>
           </>
         )}
       </AnimatePresence>

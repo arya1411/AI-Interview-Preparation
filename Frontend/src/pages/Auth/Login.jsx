@@ -1,12 +1,11 @@
-import { useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
-import { motion } from 'framer-motion'
+import { useEffect, useState } from 'react'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
+import { motion as Motion } from 'framer-motion'
 import { FiSquare, FiArrowRight } from 'react-icons/fi'
-import axiosInstance from '../../utils/axiosInstance'
-import { API_PATH } from '../../utils/apiPath'
+import { authClient } from '../../utils/authClient'
 import { useUser } from '../../context/useUser'
-import { getErrorMessage } from '../../utils/helper'
 import { notifyError, notifySuccess } from '../../utils/toast'
+import GoogleSignIn from './GoogleSignIn'
 
 const validateEmail = (email) => {
   const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
@@ -15,17 +14,33 @@ const validateEmail = (email) => {
 
 const LoginPage = () => {
   const navigate = useNavigate()
-  const { login } = useUser()
+  const { refreshUser } = useUser()
+  const [searchParams] = useSearchParams()
   const [busy, setBusy] = useState(false)
   const [form, setForm] = useState({ email: '', password: '' })
+  const [cooldown, setCooldown] = useState(null)
+  const [secondsLeft, setSecondsLeft] = useState(0)
+  const email = form.email.trim().toLowerCase()
+  const waiting = cooldown?.email === email && secondsLeft > 0
+
+  useEffect(() => {
+    if (!cooldown) return
+    const timer = window.setInterval(() => {
+      const seconds = Math.max(0, Math.ceil((cooldown.until - Date.now()) / 1000))
+      setSecondsLeft(seconds)
+      if (seconds === 0) window.clearInterval(timer)
+    }, 250)
+    return () => window.clearInterval(timer)
+  }, [cooldown])
 
   const onChange = (e) => setForm((prev) => ({ ...prev, [e.target.name]: e.target.value }))
 
   const onSubmit = async (e) => {
     e.preventDefault()
+    if (waiting || busy) return
     
     // Frontend validation
-    if (!validateEmail(form.email)) {
+    if (!validateEmail(email)) {
       notifyError('Please provide a valid email address')
       return
     }
@@ -36,12 +51,28 @@ const LoginPage = () => {
     
     setBusy(true)
     try {
-      const { data } = await axiosInstance.post(API_PATH.AUTH.LOGIN, form)
-      login(data)
+      const { error } = await authClient.signIn.email({
+        email,
+        password: form.password,
+        fetchOptions: {
+          onError: ({ response, error: responseError }) => {
+            if (response.status !== 429) return
+            const seconds = Number(responseError?.retryAfter || response.headers.get('Retry-After') || response.headers.get('X-Retry-After'))
+            if (!Number.isFinite(seconds) || seconds <= 0) return
+            setCooldown({ email, until: Date.now() + seconds * 1000 })
+            setSecondsLeft(seconds)
+          },
+        },
+      })
+      if (error) {
+        notifyError(error.status === 401 ? 'Invalid email or password' : error.message || 'Sign-in failed')
+        return
+      }
+      await refreshUser()
       notifySuccess('Welcome back!')
       navigate('/dashboard')
-    } catch (error) {
-      notifyError(getErrorMessage(error, 'Login failed'))
+    } catch {
+      notifyError('Could not sign in. Please try again.')
     } finally {
       setBusy(false)
     }
@@ -75,7 +106,7 @@ const LoginPage = () => {
 
       {/* ── Right side (Form) ── */}
       <div className="flex w-full items-center justify-center p-8 lg:w-1/2">
-        <motion.div
+        <Motion.div
           initial={{ opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
           className="w-full max-w-xs"
@@ -88,7 +119,11 @@ const LoginPage = () => {
           <p className="mt-2 text-[10px] font-bold uppercase tracking-wider text-neutral-500 dark:text-neutral-400">
             Enter credentials to commence session.
           </p>
-
+          {searchParams.has('error') && (
+            <p role="alert" className="mt-4 text-sm text-neutral-600 dark:text-neutral-300">
+              Google sign-in failed. If you already have an account, sign in with email and link Google in Profile Settings.
+            </p>
+          )}
 
           <form onSubmit={onSubmit} className="space-y-6">
             <div>
@@ -100,6 +135,7 @@ const LoginPage = () => {
                 placeholder="USERID@PREP.AI"
                 type="email"
                 name="email"
+                autoComplete="email"
                 value={form.email}
                 onChange={onChange}
                 required
@@ -118,21 +154,26 @@ const LoginPage = () => {
                 placeholder="••••••••"
                 type="password"
                 name="password"
+                autoComplete="current-password"
                 value={form.password}
                 onChange={onChange}
                 required
               />
+              <Link to="/forgot-password" className="mt-2 inline-block text-sm underline underline-offset-4">
+                Forgot password?
+              </Link>
             </div>
 
             <button
-              disabled={busy}
+              disabled={busy || waiting}
               type="submit"
               className="group flex w-full items-center justify-between bg-black px-6 py-4 text-[11px] font-bold uppercase tracking-[0.2em] text-white transition hover:bg-neutral-800 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-white dark:text-black dark:hover:bg-neutral-200"
             >
-              {busy ? 'Verifying...' : 'Access Workspace'}
+              {busy ? 'Verifying...' : waiting ? `Try again in ${secondsLeft}s` : 'Access Workspace'}
               <FiArrowRight />
             </button>
           </form>
+          <GoogleSignIn />
 
           <p className="mt-10 text-[10px] font-bold uppercase tracking-widest text-neutral-500 dark:text-neutral-400">
             No credentials?{' '}
@@ -140,7 +181,7 @@ const LoginPage = () => {
               Create Account
             </Link>
           </p>
-        </motion.div>
+        </Motion.div>
       </div>
     </main>
   )

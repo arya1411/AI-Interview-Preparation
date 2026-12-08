@@ -1,10 +1,7 @@
-export const BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:8000'
+export const BASE_URL = import.meta.env.VITE_API_URL ?? (import.meta.env.DEV ? 'http://localhost:8000' : '')
 
 export const API_PATH = {
     AUTH : {
-        REGISTER : '/api/auth/register',
-        LOGIN : '/api/auth/login',
-        GOOGLE : '/api/auth/google',
         GET_PROFILE : '/api/auth/profile'
     },
 

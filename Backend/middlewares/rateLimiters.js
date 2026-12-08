@@ -8,13 +8,12 @@ const formatRetryAfter = (req) => {
   return retrySeconds;
 };
 
-const createLimiter = ({ windowMs, max, message, keyGenerator, skipSuccessfulRequests = false }) =>
+const createLimiter = ({ windowMs, max, message, keyGenerator }) =>
   rateLimit({
     windowMs,
     max,
     standardHeaders: true,
     legacyHeaders: false,
-    skipSuccessfulRequests,
     keyGenerator,
     handler: (req, res) => {
       const retryAfter = formatRetryAfter(req);
@@ -31,7 +30,7 @@ const createLimiter = ({ windowMs, max, message, keyGenerator, skipSuccessfulReq
   });
 
 const userOrIpKey = (req) => {
-  const userId = req.user?._id?.toString();
+  const userId = req.user?.id?.toString();
   return userId ? `user:${userId}` : `ip:${req.ip}`;
 };
 
@@ -39,19 +38,6 @@ const apiLimiter = createLimiter({
   windowMs: 15 * 60 * 1000,
   max: 600,
   message: "Too many API requests. Please try again in a few minutes.",
-});
-
-const loginLimiter = createLimiter({
-  windowMs: 10 * 60 * 1000,
-  max: 20,
-  message: "Too many login attempts. Please wait before trying again.",
-  skipSuccessfulRequests: true,
-});
-
-const registerLimiter = createLimiter({
-  windowMs: 60 * 60 * 1000,
-  max: 15,
-  message: "Too many sign-up attempts from this network. Please try again later.",
 });
 
 const aiBurstLimiter = createLimiter({
@@ -70,8 +56,6 @@ const aiDailyLimiter = createLimiter({
 
 module.exports = {
   apiLimiter,
-  loginLimiter,
-  registerLimiter,
   aiBurstLimiter,
   aiDailyLimiter,
 };

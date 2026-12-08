@@ -1,8 +1,9 @@
 import axios from "axios";
-import { BASE_URL } from "./apiPath";
+import { API_PATH, BASE_URL } from "./apiPath";
 
 const axiosInstance = axios.create({
   baseURL: BASE_URL,
+  withCredentials: true,
   timeout: 60000,
   headers: {
     "Content-Type": "application/json",
@@ -10,22 +11,11 @@ const axiosInstance = axios.create({
   },
 });
 
-axiosInstance.interceptors.request.use(
-  (config) => {
-    const accessToken = localStorage.getItem("token");
-    if (accessToken) {
-      config.headers.Authorization = `Bearer ${accessToken}`;  // FIXED
-    }
-    return config;
-  },
-  (error) => Promise.reject(error)
-);
-
 axiosInstance.interceptors.response.use(
   (response) => response,
   (error) => {
     if (error.response) {
-      if (error.response.status === 401) {
+      if (error.response.status === 401 && error.config?.url !== API_PATH.AUTH.GET_PROFILE) {
         window.location.href = "/login";
       } else if (error.response.status === 500) {
         console.error("Server Error, Please Try Again Later");

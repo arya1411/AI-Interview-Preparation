@@ -1,13 +1,13 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { motion } from 'framer-motion'
+import { motion as Motion } from 'framer-motion'
 import { FiSquare, FiArrowRight } from 'react-icons/fi'
-import axiosInstance from '../../utils/axiosInstance'
-import { API_PATH } from '../../utils/apiPath'
+import { authClient } from '../../utils/authClient'
 import { useUser } from '../../context/useUser'
 import { getErrorMessage } from '../../utils/helper'
 import { notifyError, notifySuccess } from '../../utils/toast'
 import uploadImage from '../../utils/uploadimage'
+import GoogleSignIn from './GoogleSignIn'
 
 // Validation helpers
 const validateEmail = (email) => {
@@ -42,7 +42,7 @@ const getPasswordStrength = (password) => {
 
 const SignupPage = () => {
   const navigate = useNavigate()
-  const { login } = useUser()
+  const { refreshUser } = useUser()
   const [busy, setBusy] = useState(false)
   const [form, setForm] = useState({
     name: '',
@@ -106,8 +106,17 @@ const SignupPage = () => {
     
     setBusy(true)
     try {
-      const { data } = await axiosInstance.post(API_PATH.AUTH.REGISTER, form)
-      login(data)
+      const { error } = await authClient.signUp.email({
+        name: form.name.trim(),
+        email: form.email.trim().toLowerCase(),
+        password: form.password,
+        image: form.profileImageUrl || undefined,
+      })
+      if (error) {
+        notifyError(error.message || 'Could not create your account')
+        return
+      }
+      await refreshUser()
       notifySuccess('Account created')
       navigate('/dashboard')
     } catch (error) {
@@ -145,7 +154,7 @@ const SignupPage = () => {
 
       {/* ── Right side (Form) ── */}
       <div className="flex w-full items-center justify-center p-8 lg:w-1/2">
-        <motion.div
+        <Motion.div
           initial={{ opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
           className="w-full max-w-xs"
@@ -252,6 +261,7 @@ const SignupPage = () => {
               <FiArrowRight />
             </button>
           </form>
+          <GoogleSignIn />
 
           <p className="mt-10 text-[10px] font-bold uppercase tracking-widest text-neutral-500 dark:text-neutral-400">
             Already registered?{' '}
@@ -259,7 +269,7 @@ const SignupPage = () => {
               Sign In
             </Link>
           </p>
-        </motion.div>
+        </Motion.div>
       </div>
     </main>
   )

@@ -2,6 +2,7 @@ import { Route, Routes } from 'react-router-dom'
 import LandingPage from './pages/LandingPage'
 import LoginPage from './pages/Auth/Login'
 import SignupPage from './pages/Auth/Signup'
+import PasswordRecovery from './pages/Auth/PasswordRecovery'
 import HomeDashboard from './pages/Home/HomeDashboard'
 import SessionDetail from './pages/User/SessionDetail'
 import TestDashboard from './pages/Test/TestDashboard'
@@ -17,6 +18,8 @@ function App() {
       <Route path="/" element={<LandingPage />} />
       <Route path="/login" element={<LoginPage />} />
       <Route path="/signup" element={<SignupPage />} />
+      <Route path="/forgot-password" element={<PasswordRecovery key="forgot" />} />
+      <Route path="/reset-password" element={<PasswordRecovery key="reset" reset />} />
 
       <Route element={<PrivateRoute />}>
         <Route path="/dashboard" element={<HomeDashboard />} />

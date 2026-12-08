@@ -31,6 +31,11 @@ const User = sequelize.define('User', {
         allowNull: true,
         defaultValue: null,
     },
+    authUserId: {
+        type: DataTypes.STRING,
+        allowNull: true,
+        unique: true,
+    },
 }, {
     timestamps: true,
 });

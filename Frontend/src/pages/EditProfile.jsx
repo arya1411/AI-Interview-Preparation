@@ -1,15 +1,35 @@
 import { useState } from 'react'
-import { motion } from 'framer-motion'
+import { useSearchParams } from 'react-router-dom'
 import { FiUser, FiMail, FiUploadCloud, FiCamera, FiSquare } from 'react-icons/fi'
 import AppShell from '../components/layout/AppShell'
 import { useUser } from '../context/useUser'
 import uploadImage from '../utils/uploadimage'
 import { notifyError, notifySuccess } from '../utils/toast'
 import { getErrorMessage } from '../utils/helper'
+import { authClient } from '../utils/authClient'
 
 const EditProfile = () => {
   const { user, refreshUser } = useUser()
   const [imageBusy, setImageBusy] = useState(false)
+  const [linkBusy, setLinkBusy] = useState(false)
+  const [searchParams] = useSearchParams()
+
+  async function linkGoogle() {
+    setLinkBusy(true)
+    try {
+      const profileURL = new URL('/profile/edit', window.location.origin)
+      const { error } = await authClient.linkSocial({
+        provider: 'google',
+        callbackURL: new URL('?google=linked', profileURL).href,
+        errorCallbackURL: profileURL.href,
+      })
+      if (error) notifyError('Could not link Google. Choose a Google account with your PrepAI email.')
+    } catch {
+      notifyError('Could not link Google. Please try again.')
+    } finally {
+      setLinkBusy(false)
+    }
+  }
 
   const onPickImage = async (e) => {
     const file = e.target.files?.[0]
@@ -17,7 +37,9 @@ const EditProfile = () => {
 
     setImageBusy(true)
     try {
-      await uploadImage(file)
+      const image = await uploadImage(file)
+      const { error } = await authClient.updateUser({ image })
+      if (error) throw new Error(error.message)
       await refreshUser()
       notifySuccess('Identity image updated')
     } catch (error) {
@@ -86,6 +108,14 @@ const EditProfile = () => {
                     readOnly
                   />
                 </div>
+              </div>
+
+              <div>
+                <button type="button" onClick={linkGoogle} disabled={linkBusy} className="border border-neutral-300 px-4 py-3 text-sm disabled:opacity-50 dark:border-neutral-700">
+                  Link Google account
+                </button>
+                {searchParams.get('google') === 'linked' && <p role="status" className="mt-2 text-sm">Google account linked.</p>}
+                {searchParams.has('error') && <p role="alert" className="mt-2 text-sm">Could not link Google. Choose a Google account with your PrepAI email.</p>}
               </div>
 
               <div>

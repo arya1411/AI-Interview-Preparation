@@ -1,20 +1,21 @@
 const { Sequelize } = require('sequelize');
 
-const sequelize = new Sequelize(
-  process.env.DB_NAME || 'prepai',
-  process.env.DB_USER || 'postgres',
-  process.env.DB_PASSWORD || 'password',
-  {
-    host: process.env.DB_HOST || 'localhost',
-    port: process.env.DB_PORT || 5432,
+const databaseConnection = {
+  database: process.env.DB_NAME || 'prepai',
+  user: process.env.DB_USER || 'postgres',
+  password: process.env.DB_PASSWORD || 'password',
+  host: process.env.DB_HOST || 'localhost',
+  port: Number(process.env.DB_PORT || 5432),
+  ssl: { rejectUnauthorized: false },
+};
+
+const { database, user, password, host, port, ssl } = databaseConnection;
+const sequelize = new Sequelize(database, user, password, {
+    host,
+    port,
     dialect: 'postgres',
     logging: false,
-    dialectOptions: {
-      ssl: {
-        require: true,
-        rejectUnauthorized: false
-      }
-    },
+    dialectOptions: { ssl },
     pool: {
       max: 5,
       min: 0,
@@ -60,4 +61,4 @@ const connectDB = async () => {
   }
 };
 
-module.exports = { sequelize, connectDB };
+module.exports = { sequelize, connectDB, databaseConnection };

@@ -24,7 +24,7 @@ PrepAI is a comprehensive full-stack interview preparation platform that generat
 - Historical test attempts and scoring trends
 
 ### **User Management**
-- Secure JWT authentication with bcrypt encryption
+- Better Auth with Google sign-in, email/password, and password recovery
 - Profile customization with image upload
 - Session history and progress tracking
 
@@ -44,7 +44,7 @@ PrepAI is a comprehensive full-stack interview preparation platform that generat
 ### Backend
 - **Node.js** + **Express.js** - REST API server
 - **PostgreSQL** (Neon) + **Sequelize** - Relational database with ORM
-- **JWT + bcrypt** - Secure authentication
+- **Better Auth** - PostgreSQL-backed authentication and cookie sessions
 - **Groq SDK** - AI question generation
 - **Multer** - File upload handling
 - **express-rate-limit** - API throttling
@@ -65,7 +65,7 @@ AI Interview Preparation/
 │   │   ├── sessionController.js
 │   │   └── testController.js
 │   ├── middlewares/
-│   │   ├── authMiddleware.js    # JWT verification
+│   │   ├── authMiddleware.js    # Better Auth session verification
 │   │   ├── rateLimiters.js      # Multi-layer rate limiting
 │   │   └── uploadMiddleware.js
 │   ├── models/
@@ -118,7 +118,7 @@ AI Interview Preparation/
 
 ## 🔄 Core User Flow
 
-1. **Sign Up / Login** - JWT-based authentication
+1. **Sign Up / Login** - Google and email/password authentication
 2. **Create Session** - Choose role, experience, topics, and question format
 3. **AI Generation** - Backend generates tailored questions via Groq API
 4. **Study Mode** - Review questions, pin important ones, add personal notes
@@ -129,17 +129,20 @@ AI Interview Preparation/
 ## 📡 API Reference
 
 **Base URL (Development):** `http://localhost:8000`  
-**Base URL (Production):** `https://ai-interview-preparation-uw13.onrender.com`
+**Browser API (Production):** Same-origin `/api` via the Vercel rewrite
 
 ### Authentication Endpoints
 
 | Method | Endpoint | Auth | Description |
 |--------|----------|------|-------------|
-| POST | `/api/auth/register` | ❌ | User registration |
-| POST | `/api/auth/login` | ❌ | User login (returns JWT) |
-| POST | `/api/auth/google` | ❌ | Google OAuth login |
-| GET | `/api/auth/profile` | ✅ | Get user profile |
-| POST | `/api/auth/upload-image` | ✅ | Upload profile image |
+| POST | `/api/auth/sign-up/email` | ❌ | Email registration |
+| POST | `/api/auth/sign-in/email` | ❌ | Start a cookie session |
+| POST | `/api/auth/sign-in/social` | ❌ | Start Google sign-in |
+| POST | `/api/auth/request-password-reset` | ❌ | Request a reset email |
+| POST | `/api/auth/reset-password` | ❌ | Set a new password with a reset token |
+| POST | `/api/auth/sign-out` | ✅ | End the current session |
+| GET | `/api/auth/profile` | ✅ | Get the PrepAI profile |
+| POST | `/api/auth/upload-image` | ❌ | Upload an image during signup or from the profile |
 
 ### Session Management
 
@@ -208,7 +211,7 @@ All rate limit responses return **HTTP 429** with `retryAfter` value.
 
 ### Prerequisites
 
-- Node.js 18+ and npm 9+
+- Node.js 22.12+ and npm 9+
 - PostgreSQL database (we use Neon serverless Postgres)
 - Groq API key from [console.groq.com/keys](https://console.groq.com/keys)
 
@@ -229,50 +232,18 @@ npm install
 
 ### 2️⃣ Configure Backend Environment
 
-Create `Backend/.env`:
+Copy `Backend/.env.example` to `Backend/.env` and set the PostgreSQL connection details, `GROQ_API_KEY`, and a persistent `BETTER_AUTH_SECRET`. Generate the secret with `openssl rand -hex 32`. Local defaults use `BETTER_AUTH_URL=http://localhost:8000` and `CLIENT_URL=http://localhost:5173`.
 
-```env
-# Database (PostgreSQL via Neon)
-DB_NAME=your_db_name
-DB_USER=your_db_user
-DB_PASSWORD=your_db_password
-DB_HOST=your_neon_host.neon.tech
-DB_PORT=5432
-
-# Authentication
-JWT_SECRET=your_strong_random_jwt_secret
-
-# Server
-PORT=8000
-
-# AI Service
-GROQ_API_KEY=your_groq_api_key
-
-# CORS (Production)
-CLIENT_URL=https://your-frontend-domain.vercel.app
-
-# Keep-alive (for Render free tier)
-SERVER_URL=https://your-backend-domain.onrender.com
-```
-
-**Get a free Groq API key:** Visit [console.groq.com/keys](https://console.groq.com/keys)
+- **Google sign-in:** Create a Google OAuth Web application client. Add `http://localhost:8000/api/auth/callback/google` as an authorized redirect URI. Put the ID and secret in `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` in the backend environment.
+- **Password reset:** Set `SMTP_URL` and `AUTH_EMAIL_FROM` to your mail provider’s authenticated SMTP connection and a verified sender. For example, use `smtps://user:password@smtp.example.com:465` with URL-encoded credentials. Reset links expire after 15 minutes and a successful reset revokes existing sessions.
+- **Existing installs:** Restart the backend to create the auth tables and copy existing accounts and bcrypt hashes. PrepAI user IDs and saved progress stay attached to the original profiles. Existing users sign in again with their current password and can link Google in Profile Settings. The legacy `JWT_SECRET` is no longer used.
+- **Login cooldown:** Three failed passwords within 15 minutes trigger a 60-second cooldown for that email. The sign-in screen displays the remaining time.
 
 ### 3️⃣ Configure Frontend Environment
 
-Create `Frontend/.env`:
+Local Vite development defaults to `http://localhost:8000`. Set `VITE_API_URL` in `Frontend/.env` if your backend uses a different port.
 
-```env
-# Backend API
-VITE_API_URL=http://localhost:8000
-
-# Firebase (optional - for future use)
-VITE_FIREBASE_API_KEY=your_firebase_api_key
-VITE_FIREBASE_AUTH_DOMAIN=your_project.firebaseapp.com
-VITE_FIREBASE_PROJECT_ID=your_project_id
-VITE_FIREBASE_STORAGE_BUCKET=your_project.firebasestorage.app
-VITE_FIREBASE_MESSAGING_SENDER_ID=your_sender_id
-VITE_FIREBASE_APP_ID=your_app_id
-```
+For Vercel, leave `VITE_API_URL` unset. Set `BETTER_AUTH_URL` and `CLIENT_URL` to your public frontend origin. The same-origin rewrite in `Frontend/vercel.json` routes `/api` to the Render backend. Update the destination for your own backend and register `https://your-frontend-domain/api/auth/callback/google` with Google. Set `TRUST_PROXY_HOPS` to the number of trusted hops only when your deployment controls the proxy chain.
 
 ### 4️⃣ Run Backend
 
@@ -328,7 +299,7 @@ Frontend will start on `http://localhost:5173`
 ## 🔐 Security Best Practices
 
 - ✅ Never commit `.env` files to git (already gitignored)
-- ✅ Use strong, random `JWT_SECRET` (32+ characters)
+- ✅ Use strong, random `BETTER_AUTH_SECRET` (32+ characters)
 - ✅ Restrict CORS origins in production
 - ✅ Keep API keys secure and rotate regularly
 - ✅ Enable SSL/TLS in production
@@ -347,7 +318,7 @@ Frontend will start on `http://localhost:5173`
 
 1. **Test Authentication Flow**
    - Register new user
-   - Login and verify JWT token
+   - Sign in and verify the session cookie
    - Access protected routes
 
 2. **Test Session Creation**

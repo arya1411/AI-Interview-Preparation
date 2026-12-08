@@ -14,8 +14,6 @@ const analyticsRoutes = require('./routes/analyticsRoutes');
 const { generateInterviewQuestions, generateConceptExplanation, generateMCQQuestions, generateCoreSubjects } = require("./controllers/aiControllers");
 const {
     apiLimiter,
-    loginLimiter,
-    registerLimiter,
     aiBurstLimiter,
     aiDailyLimiter,
 } = require("./middlewares/rateLimiters");
@@ -24,18 +22,15 @@ const {
 
 const app = express();
 
+if (process.env.TRUST_PROXY_HOPS) {
+    app.set('trust proxy', Number(process.env.TRUST_PROXY_HOPS));
+}
 
 
 const allowedOrigins = [
     // Production frontend — read from env
-    process.env.CLIENT_URL,
-    // Fallback to the known Vercel deployment if CLIENT_URL not set
-    "https://ai-interview-preparation-pied.vercel.app",
-    // Local dev
-    "http://localhost:5173",
-    "http://localhost:3000",
-    "http://127.0.0.1:5173",
-].filter(Boolean); // remove undefined if CLIENT_URL not set
+    new URL(process.env.CLIENT_URL || 'http://localhost:5173').origin,
+];
 
 const corsOptions = {
     origin: (origin, callback) => {
@@ -47,20 +42,24 @@ const corsOptions = {
     },
     credentials: true,
     methods: ["GET", "POST", "PUT", "DELETE", "OPTIONS"],
-    allowedHeaders: ["Content-Type", "Authorization"],
+    allowedHeaders: ["Content-Type"],
+    exposedHeaders: ['Retry-After', 'X-Retry-After'],
 };
 
 app.use(cors(corsOptions));
 
+app.use("/api", apiLimiter);
+app.use("/api/auth", authRoutes);
+app.all('/api/auth/*splat', async (req, res) => {
+    const { authHandler } = await import('./middlewares/authHandler.mjs');
+    req.headers['x-prepai-client-ip'] = req.ip;
+    req.headers['x-forwarded-proto'] = req.protocol;
+    return authHandler(req, res);
+});
 
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
-app.use("/api", apiLimiter);
-app.use("/api/auth/login", loginLimiter);
-app.use("/api/auth/register", registerLimiter);
-
-app.use("/api/auth", authRoutes);
 app.use('/api/sessions' , sessionRoute);
 app.use('/api/questions' , questionRoutes);
 app.use('/api/test', testRoutes);
@@ -74,13 +73,28 @@ app.post("/api/ai/generate-explanation" , protect , aiBurstLimiter, aiDailyLimit
 app.post("/api/ai/generate-mcq" , protect , aiBurstLimiter, aiDailyLimiter, generateMCQQuestions);
 app.post("/api/ai/generate-core-subjects" , protect , aiBurstLimiter, aiDailyLimiter, generateCoreSubjects);
 
-app.use("/uploads" , express.static(path.join(__dirname , "uploads") , {}));
+app.use('/uploads', express.static(path.join(__dirname, 'uploads'), {
+    setHeaders: (res) => {
+        res.setHeader('Content-Security-Policy', "default-src 'none'; sandbox");
+        res.setHeader('X-Content-Type-Options', 'nosniff');
+    },
+}));
 
 const PORT = process.env.PORT || 5000;
 
 const startServer = async () => {
     try {
+        const { prepareAuth } = await import('./config/prepareAuth.mjs');
         await connectDB();
+        await prepareAuth();
+        cron.schedule('0 * * * *', async () => {
+            try {
+                const { authPool } = await import('./config/auth.mjs');
+                await authPool.query('DELETE FROM auth_login_cooldowns WHERE expires_at <= now()');
+            } catch (error) {
+                console.error('Could not clean up expired login cooldowns:', error.name);
+            }
+        });
         app.listen(PORT , () => {
             console.log(`Server Running on Port ${PORT}`);
 
