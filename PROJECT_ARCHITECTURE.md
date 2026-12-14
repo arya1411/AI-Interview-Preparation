@@ -65,16 +65,12 @@ AI Interview Preparation/
 │   ├── src/
 │   │   ├── components/
 │   │   │   ├── Modal.jsx            # Reusable modal component
-│   │   │   ├── ThemeToggle.jsx      # Dark/light mode toggle
 │   │   │   └── layout/
 │   │   │       └── AppShell.jsx     # Main layout with sidebar and header
 │   │   ├── context/
 │   │   │   ├── ThemeContext.jsx     # Theme state management
 │   │   │   ├── userContext.jsx      # User authentication state
-│   │   │   ├── useTheme.jsx         # Theme hook
 │   │   │   └── useUser.jsx          # User hook
-│   │   ├── hooks/
-│   │   │   └── useUserAuth.jsx      # User authentication hook
 │   │   ├── pages/
 │   │   │   ├── Auth/
 │   │   │   │   ├── Login.jsx        # Login page

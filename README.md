@@ -90,7 +90,6 @@ AI Interview Preparation/
 │   ├── src/
 │   │   ├── components/
 │   │   │   ├── Modal.jsx
-│   │   │   ├── ThemeToggle.jsx
 │   │   │   └── layout/
 │   │   │       └── AppShell.jsx
 │   │   ├── context/
@@ -212,7 +211,7 @@ All rate limit responses return **HTTP 429** with `retryAfter` value.
 ### Prerequisites
 
 - Node.js 22.12+ and npm 9+
-- PostgreSQL database (we use Neon serverless Postgres)
+- PostgreSQL database for development (a local server or a dedicated hosted development database)
 - Groq API key from [console.groq.com/keys](https://console.groq.com/keys)
 
 ### 1️⃣ Clone & Install
@@ -223,16 +222,16 @@ cd AI-Interview-Preparation
 
 # Install backend dependencies
 cd Backend
-npm install
+npm ci
 
 # Install frontend dependencies
 cd ../Frontend
-npm install
+npm ci
 ```
 
 ### 2️⃣ Configure Backend Environment
 
-Copy `Backend/.env.example` to `Backend/.env` and set the PostgreSQL connection details, `GROQ_API_KEY`, and a persistent `BETTER_AUTH_SECRET`. Generate the secret with `openssl rand -hex 32`. Local defaults use `BETTER_AUTH_URL=http://localhost:8000` and `CLIENT_URL=http://localhost:5173`.
+Copy `Backend/.env.example` to `Backend/.env` and set the PostgreSQL connection details, `GROQ_API_KEY`, and a persistent `BETTER_AUTH_SECRET`. Generate the secret with `openssl rand -hex 32`. Local defaults use `BETTER_AUTH_URL=http://localhost:8000` and `CLIENT_URL=http://localhost:5173`. Set `DB_SSL=false` if your local PostgreSQL server does not use TLS.
 
 - **Google sign-in:** Create a Google OAuth Web application client. Add `http://localhost:8000/api/auth/callback/google` as an authorized redirect URI. Put the ID and secret in `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` in the backend environment.
 - **Password reset:** Set `SMTP_URL` and `AUTH_EMAIL_FROM` to your mail provider’s authenticated SMTP connection and a verified sender. For example, use `smtps://user:password@smtp.example.com:465` with URL-encoded credentials. Reset links expire after 15 minutes and a successful reset revokes existing sessions.
@@ -252,7 +251,7 @@ cd Backend
 npm run dev
 ```
 
-Backend will start on `http://localhost:8000`
+Backend will start on `http://localhost:8000`. Check `http://localhost:8000/ping` once the database initialization completes.
 
 ### 5️⃣ Run Frontend
 
@@ -261,7 +260,7 @@ cd Frontend
 npm run dev
 ```
 
-Frontend will start on `http://localhost:5173`
+Open `http://localhost:5173/login` for local sign-in testing. If port 5173 is busy, free it before starting Vite so the frontend origin matches `CLIENT_URL`.
 
 ## 📜 Available Scripts
 

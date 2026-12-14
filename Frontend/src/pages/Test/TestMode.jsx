@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
-import { motion, AnimatePresence } from 'framer-motion'
+import { motion as Motion, AnimatePresence } from 'framer-motion'
 import { FiArrowRight, FiLoader, FiSend, FiCheckCircle } from 'react-icons/fi'
 import AppShell from '../../components/layout/AppShell'
 import axiosInstance from '../../utils/axiosInstance'
@@ -59,8 +59,8 @@ export default function TestMode() {
   // ── focus textarea on question change (descriptive only) ──────────────────
   useEffect(() => {
     if (phase === 'test' && questionFormat === 'descriptive') {
-      setDraft(answers[questions[current]?.answerId] ?? '')
-      setTimeout(() => textareaRef.current?.focus(), 80)
+      const focusTimer = setTimeout(() => textareaRef.current?.focus(), 80)
+      return () => clearTimeout(focusTimer)
     }
   }, [current, phase, questionFormat])
 
@@ -80,7 +80,10 @@ export default function TestMode() {
       setAnswers((prev) => ({ ...prev, [q.answerId]: draft.trim() }))
       setSubmitted((prev) => ({ ...prev, [q.answerId]: true }))
     }
-    if (current < questions.length - 1) setCurrent((c) => c + 1)
+    if (current < questions.length - 1) {
+      setDraft('')
+      setCurrent((c) => c + 1)
+    }
   }
 
   const handleSkip = () => {
@@ -194,7 +197,7 @@ export default function TestMode() {
 
       {/* ── Progress bar ── */}
       <div className="mb-10 h-1 w-full rounded-full bg-neutral-800">
-        <motion.div
+        <Motion.div
           className={`h-1 rounded-full ${isMCQ ? 'bg-violet-500' : 'bg-white'}`}
           animate={{ width: `${questions.length ? (answeredCount / questions.length) * 100 : 0}%` }}
           transition={{ duration: 0.4 }}
@@ -205,7 +208,7 @@ export default function TestMode() {
       <div className="mb-6 space-y-8">
         <AnimatePresence initial={false}>
           {questions.slice(0, current).map((q, idx) => (
-            <motion.div
+            <Motion.div
               key={q.answerId}
               initial={{ opacity: 0, y: 12 }}
               animate={{ opacity: 1, y: 0 }}
@@ -222,7 +225,7 @@ export default function TestMode() {
                       {q.difficulty}
                     </span>
                   </div>
-                  <p className="text-[13px] font-bold leading-relaxed uppercase text-white">{q.question}</p>
+                  <p className="whitespace-pre-line text-[13px] font-bold leading-relaxed text-white">{q.question}</p>
                 </div>
               </div>
 
@@ -249,13 +252,13 @@ export default function TestMode() {
                 </div>
                 <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded border border-neutral-700 bg-neutral-800 text-[10px] font-extrabold text-neutral-300">U</div>
               </div>
-            </motion.div>
+            </Motion.div>
           ))}
         </AnimatePresence>
 
         {/* ── Current active question ── */}
         {currentQ && (
-          <motion.div
+          <Motion.div
             key={currentQ.answerId}
             initial={{ opacity: 0, y: 16 }}
             animate={{ opacity: 1, y: 0 }}
@@ -272,7 +275,7 @@ export default function TestMode() {
                     {currentQ.difficulty}
                   </span>
                 </div>
-                <p className="text-[13px] font-bold leading-relaxed uppercase text-white">{currentQ.question}</p>
+                <p className="whitespace-pre-line text-[13px] font-bold leading-relaxed text-white">{currentQ.question}</p>
               </div>
             </div>
 
@@ -359,12 +362,12 @@ export default function TestMode() {
                 </div>
               </div>
             )}
-          </motion.div>
+          </Motion.div>
         )}
 
         {/* ── All answered safety net ── */}
         {allAnswered && !currentQ && (
-          <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} className="flex flex-col items-center gap-4 py-12">
+          <Motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} className="flex flex-col items-center gap-4 py-12">
             <FiCheckCircle size={36} className="text-emerald-500" />
             <p className="text-[11px] font-bold uppercase tracking-widest text-neutral-400">All questions answered</p>
             <button
@@ -376,7 +379,7 @@ export default function TestMode() {
               <FiSend size={12} />
               {isMCQ ? 'Submit & Score' : 'Submit & Evaluate'}
             </button>
-          </motion.div>
+          </Motion.div>
         )}
 
         <div ref={bottomRef} />

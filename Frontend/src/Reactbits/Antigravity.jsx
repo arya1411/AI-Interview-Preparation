@@ -1,6 +1,5 @@
-/* eslint-disable react/no-unknown-property */
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
-import { useMemo, useRef } from 'react';
+import { useId, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 
 const AntigravityInner = ({
@@ -23,6 +22,7 @@ const AntigravityInner = ({
   const meshRef = useRef(null);
   const { viewport } = useThree();
   const dummy = useMemo(() => new THREE.Object3D(), []);
+  const particleId = useId();
 
   const lastMousePos = useRef({ x: 0, y: 0 });
   const lastMouseMoveTime = useRef(0);
@@ -32,20 +32,25 @@ const AntigravityInner = ({
     const temp = [];
     const width = viewport.width || 100;
     const height = viewport.height || 100;
+    let seed = Array.from(particleId).reduce((value, character) => Math.imul(value, 31) + character.charCodeAt(0), 0);
+    const nextRandom = () => {
+      seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+      return seed / 0x100000000;
+    };
 
     for (let i = 0; i < count; i++) {
-      const t = Math.random() * 100;
-      const factor = 20 + Math.random() * 100;
-      const speed = 0.01 + Math.random() / 200;
-      const xFactor = -50 + Math.random() * 100;
-      const yFactor = -50 + Math.random() * 100;
-      const zFactor = -50 + Math.random() * 100;
+      const t = nextRandom() * 100;
+      const factor = 20 + nextRandom() * 100;
+      const speed = 0.01 + nextRandom() / 200;
+      const xFactor = -50 + nextRandom() * 100;
+      const yFactor = -50 + nextRandom() * 100;
+      const zFactor = -50 + nextRandom() * 100;
 
-      const x = (Math.random() - 0.5) * width;
-      const y = (Math.random() - 0.5) * height;
-      const z = (Math.random() - 0.5) * 20;
+      const x = (nextRandom() - 0.5) * width;
+      const y = (nextRandom() - 0.5) * height;
+      const z = (nextRandom() - 0.5) * 20;
 
-      const randomRadiusOffset = (Math.random() - 0.5) * 2;
+      const randomRadiusOffset = (nextRandom() - 0.5) * 2;
 
       temp.push({
         t,
@@ -67,7 +72,7 @@ const AntigravityInner = ({
       });
     }
     return temp;
-  }, [count, viewport.width, viewport.height]);
+  }, [count, viewport.width, viewport.height, particleId]);
 
   useFrame(state => {
     const mesh = meshRef.current;

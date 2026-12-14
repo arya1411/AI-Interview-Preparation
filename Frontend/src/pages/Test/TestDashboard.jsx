@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { createElement, useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import moment from 'moment'
 import { FiZap, FiPlus, FiArrowRight, FiLoader, FiTrash2, FiAward, FiList, FiCheckSquare } from 'react-icons/fi'
@@ -6,7 +6,7 @@ import AppShell from '../../components/layout/AppShell'
 import Modal from '../../components/Modal'
 import axiosInstance from '../../utils/axiosInstance'
 import { API_PATH } from '../../utils/apiPath'
-import { getErrorMessage, normalizeQuestions, parseQuestionsResponse } from '../../utils/helper'
+import { getErrorMessage, parseQuestionsResponse } from '../../utils/helper'
 import { roles } from '../../utils/roles'
 import { notifyError, notifySuccess } from '../../utils/toast'
 
@@ -430,7 +430,7 @@ export default function TestDashboard() {
               {[
                 { value: 'descriptive', label: 'Descriptive', icon: FiList,        desc: 'Write open-ended answers, AI evaluates' },
                 { value: 'mcq',        label: 'MCQ',         icon: FiCheckSquare,  desc: '4-option multiple choice, auto-scored' },
-              ].map(({ value, label, icon: Icon, desc }) => (
+              ].map(({ value, label, icon, desc }) => (
                 <button
                   key={value}
                   type="button"
@@ -444,11 +444,12 @@ export default function TestDashboard() {
                   }`}
                 >
                   <div className="flex items-center gap-2">
-                    <Icon size={14} className={
-                      form.questionFormat === value
+                    {createElement(icon, {
+                      size: 14,
+                      className: form.questionFormat === value
                         ? value === 'mcq' ? 'text-violet-400' : 'text-sky-400'
-                        : 'text-neutral-400'
-                    } />
+                        : 'text-neutral-400',
+                    })}
                     <span className={`text-[11px] font-bold uppercase tracking-widest ${
                       form.questionFormat === value
                         ? value === 'mcq' ? 'text-violet-300' : 'text-sky-300'

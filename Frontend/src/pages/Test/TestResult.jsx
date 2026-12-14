@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
-import { motion, AnimatePresence } from 'framer-motion'
+import { motion as Motion, AnimatePresence } from 'framer-motion'
 import {
   FiChevronDown,
   FiChevronUp,
@@ -174,7 +174,7 @@ export default function TestResult() {
       </div>
 
       {/* ── Score card ── */}
-      <motion.div
+      <Motion.div
         initial={{ opacity: 0, y: 16 }}
         animate={{ opacity: 1, y: 0 }}
         className="mb-10 rounded-2xl border border-neutral-800 bg-neutral-950/70 p-3"
@@ -245,7 +245,7 @@ export default function TestResult() {
 
           {/* Score bar */}
           <div className="mt-8 h-1.5 w-full overflow-hidden rounded-full bg-neutral-800">
-            <motion.div
+            <Motion.div
               className={`h-full rounded-full ${scoreBarClass(score)}`}
               initial={{ width: 0 }}
               animate={{ width: `${score}%` }}
@@ -264,7 +264,7 @@ export default function TestResult() {
             <span className="text-red-400">{needsReviewCount} needs review</span>
           </div>
         </div>
-      </motion.div>
+      </Motion.div>
 
       {/* ── Breakdown header ── */}
       <p className="mb-4 text-[10px] font-bold uppercase tracking-[0.2em] text-neutral-400">
@@ -329,7 +329,7 @@ export default function TestResult() {
               {/* Expanded detail */}
               <AnimatePresence initial={false}>
                 {isOpen && (
-                  <motion.div
+                  <Motion.div
                     key="detail"
                     initial={{ height: 0, opacity: 0 }}
                     animate={{ height: 'auto', opacity: 1 }}
@@ -416,7 +416,7 @@ export default function TestResult() {
                       )}
 
                     </div>
-                  </motion.div>
+                  </Motion.div>
                 )}
               </AnimatePresence>
             </div>

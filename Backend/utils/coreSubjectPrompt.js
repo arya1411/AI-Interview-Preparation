@@ -1,7 +1,7 @@
+const { questionDifficultyCounts } = require("./prompts");
+
 const coreSubjectsPrompt = (role, topicToFocus, numberOfQuestions) => {
-    const easyCount = Math.ceil(numberOfQuestions * 0.3);
-    const mediumCount = Math.ceil(numberOfQuestions * 0.4);
-    const hardCount = Math.floor(numberOfQuestions * 0.3);
+    const { easy, medium, hard } = questionDifficultyCounts(numberOfQuestions);
     
     // Calculate subject distribution
     const questionsPerSubject = Math.floor(numberOfQuestions / 5);
@@ -18,32 +18,29 @@ You must generate exactly ${numberOfQuestions} questions covering CORE COMPUTER 
 4. Object-Oriented Programming (OOPs) - ${questionsPerSubject + (remainder > 3 ? 1 : 0)} questions
 5. ${topicToFocus} Fundamentals - ${questionsPerSubject + (remainder > 4 ? 1 : 0)} questions (domain-specific core concepts relevant to ${role})
 
-CRITICAL DIFFICULTY DISTRIBUTION - You MUST include ALL three difficulty levels:
-- ${easyCount} EASY questions (fundamental definitions, basic concepts)
-- ${mediumCount} MEDIUM questions (applied understanding, comparisons, how/why questions)
-- ${hardCount} HARD questions (edge cases, trade-offs, real-world scenarios)
+Difficulty counts:
+- ${easy} easy questions about basic behavior or a concrete comparison
+- ${medium} medium questions about a prediction, diagnosis, or practical decision
+- ${hard} hard questions about a realistic trade-off or failure mode
 
 Rules:
-1. Return ONLY a valid JSON array. No prose, no explanation, no markdown fences, no code blocks.
+1. Return ONLY a valid JSON array. No surrounding prose or Markdown fences.
 2. The response must be parseable with JSON.parse().
 3. Every item must have EXACTLY this shape with NO extra keys:
    { "question": "...", "answer": "...", "subject": "...", "difficulty": "..." }
 4. "subject" must be EXACTLY one of: "OS", "DBMS", "CN", "OOPs", "${topicToFocus}"
 5. "difficulty" must be EXACTLY one of: "easy", "medium", "hard" (lowercase only)
-6. Questions must be conceptual and theory-focused (fundamentals round, NOT a coding round)
-7. Answers must be plain text, 2-4 sentences, clear and concise
-8. NO code blocks, NO pseudo-code, NO bullet lists in answers
+6. Test fundamentals through concrete situations. Name the implementation if its behavior matters. State the assumptions, ask one clear question in prose, and avoid repeated concepts or generic trivia.
+7. Aim for 65–105 words, usually 4–6 sentences. Give the direct answer, explain the mechanism, and connect it to the expected behavior or trade-off in the question.
+8. Keep answers in prose. Exclude code snippets, commands, and fenced blocks.
 9. Do NOT add extra fields like "id", "expected_answer", or "explanation"
 10. Ensure output starts with [ and ends with ]
 11. STRICTLY follow both difficulty distribution AND subject distribution
 12. Mix difficulty levels across all subjects (do not cluster all easy/hard in one subject)
 
-Example output:
-[
-  { "question": "What is a deadlock in operating systems?", "answer": "A deadlock occurs when two or more processes are blocked forever, each waiting on a resource held by another process in the cycle. The four necessary conditions are mutual exclusion, hold and wait, no preemption, and circular wait.", "subject": "OS", "difficulty": "easy" },
-  { "question": "Explain the difference between clustered and non-clustered indexes.", "answer": "A clustered index determines the physical storage order of table rows, so only one can exist per table. A non-clustered index creates a separate structure with pointers to the actual data, allowing multiple indexes per table.", "subject": "DBMS", "difficulty": "medium" },
-  { "question": "What is polymorphism in OOP?", "answer": "Polymorphism allows objects of different types to be treated through a common interface. It enables method overriding at runtime and method overloading at compile time, promoting code flexibility and reusability.", "subject": "OOPs", "difficulty": "easy" }
-]`;
+Example item:
+{ "question": "Two threads each hold one lock and wait for the lock held by the other. How would requiring a consistent lock order prevent the hang?", "answer": "A consistent order prevents the circular wait that makes this a deadlock. If both threads must acquire lock A before lock B, a thread holding B cannot be waiting to acquire A. One thread may still need to wait, but the holder can finish and release its locks. The rule is effective only if every path that acquires both locks follows the same order, including error and retry paths.", "subject": "OS", "difficulty": "medium" }
+`;
 };
 
 module.exports = { coreSubjectsPrompt };

@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { FcGoogle } from 'react-icons/fc'
 import { authClient } from '../../utils/authClient'
 import { notifyError } from '../../utils/toast'
 
@@ -26,8 +27,9 @@ export default function GoogleSignIn() {
       type="button"
       onClick={signIn}
       disabled={busy}
-      className="mt-4 w-full border border-neutral-300 px-6 py-4 text-[11px] font-bold uppercase tracking-widest transition hover:border-black disabled:opacity-50 dark:border-neutral-700 dark:hover:border-white"
+      className="mt-4 inline-flex w-full items-center justify-center gap-2 border border-neutral-300 px-6 py-4 text-[11px] font-bold uppercase tracking-widest transition hover:border-black disabled:opacity-50 dark:border-neutral-700 dark:hover:border-white"
     >
+      <FcGoogle aria-hidden="true" className="h-4 w-4 shrink-0" />
       Continue with Google
     </button>
   )

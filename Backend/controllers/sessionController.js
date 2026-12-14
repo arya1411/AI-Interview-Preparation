@@ -97,7 +97,8 @@ exports.getMySession = async (req , res ) => {
 
 exports.getSessionById = async (req , res ) => {
     try {
-        const session = await Session.findByPk(req.params.id, {
+        const session = await Session.findOne({
+            where: { id: req.params.id, userId: req.user.id },
             include: [{
                 model: Question,
                 as: 'questions',

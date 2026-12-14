@@ -1,11 +1,22 @@
 const Groq = require("groq-sdk");
-const { questionAnswerPrompt, conceptExplainPrompt, mcqGenerationPrompt } = require("../utils/prompts");
+const { questionAnswerPrompt, conceptExplainPrompt, explanationAngles, mcqGenerationPrompt } = require("../utils/prompts");
 const { coreSubjectsPrompt } = require("../utils/coreSubjectPrompt");
 
 const GROQ_MODEL = "qwen/qwen3.8-27b";
+const QUESTION_BATCH_MODEL = "openai/gpt-oss-120b";
 
 const getGroqClient = () => new Groq({
     apiKey: process.env.GROQ_API_KEY,
+});
+
+const completeQuestionBatch = (prompt) => getGroqClient().chat.completions.create({
+    model: QUESTION_BATCH_MODEL,
+    messages: [{ role: "user", content: prompt }],
+    reasoning_effort: "low",
+    reasoning_format: "hidden",
+    temperature: 0.7,
+    top_p: 0.95,
+    max_tokens: 4096,
 });
 
 const extractJsonArray = (text) => {
@@ -80,7 +91,7 @@ const extractJsonObject = (text) => {
 
 const generateInterviewQuestions = async (req, res) => {
     try {
-        const { role, experience, experince, topicToFocus, numberOfQuestions } = req.body;
+        const { role, experience, experince, topicToFocus, numberOfQuestions, previousQuestions } = req.body;
         const candidateExperience = experience ?? experince;
 
         // Validation
@@ -88,22 +99,13 @@ const generateInterviewQuestions = async (req, res) => {
             return res.status(400).json({ message: "Missing Required Field" });
         }
 
-        // Generate prompt
-        const prompt = questionAnswerPrompt(role, candidateExperience, topicToFocus, numberOfQuestions);
+        const askedQuestions = Array.isArray(previousQuestions)
+            ? previousQuestions.slice(-30).filter((question) => typeof question === "string")
+                .map((question) => question.trim().slice(0, 400)).filter(Boolean)
+            : [];
+        const prompt = questionAnswerPrompt(role, candidateExperience, topicToFocus, numberOfQuestions, askedQuestions);
 
-        // Call Groq API
-        const completion = await getGroqClient().chat.completions.create({
-            model: GROQ_MODEL,
-            messages: [
-                {
-                    role: "user",
-                    content: prompt,
-                }
-            ],
-            temperature: 0.7,
-            top_p: 0.95,
-            max_tokens: 2048,
-        });
+        const completion = await completeQuestionBatch(prompt);
 
         const rawText = completion.choices[0]?.message?.content;
 
@@ -116,6 +118,8 @@ const generateInterviewQuestions = async (req, res) => {
             return res.status(500).json({ message: "AI did not return a valid JSON array" });
         }
 
+        const questionKey = (question) => question.trim().toLowerCase().replace(/\s+/g, " ").replace(/[.!?]+$/, "");
+        const seen = new Set(askedQuestions.map(questionKey));
         const normalized = data
             .map((item) => {
                 const question = typeof item?.question === "string" ? item.question : "";
@@ -130,7 +134,9 @@ const generateInterviewQuestions = async (req, res) => {
                         : "medium"
                     : "medium";
 
-                if (!question || !answer) return null;
+                const key = questionKey(question);
+                if (!key || !answer.trim() || seen.has(key)) return null;
+                seen.add(key);
                 return { question, answer, difficulty };
             })
             .filter(Boolean);
@@ -153,67 +159,70 @@ const generateInterviewQuestions = async (req, res) => {
 
 const generateConceptExplanation = async (req, res) => {
     try {
-        const { topic } = req.body;
+        const { topic, shortAnswer = "", currentExplanation = "", angle = "deeper" } = req.body || {};
 
-        if (!topic) {
+        if (typeof topic !== "string" || !topic.trim()) {
             return res.status(400).json({ message: "Topic is required" });
         }
-
-        const prompt = conceptExplainPrompt(topic);
+        if (typeof shortAnswer !== "string" || typeof currentExplanation !== "string" ||
+            typeof angle !== "string" || !Object.hasOwn(explanationAngles, angle)) {
+            return res.status(400).json({ message: "Invalid explanation context or angle" });
+        }
 
         const completion = await getGroqClient().chat.completions.create({
             model: GROQ_MODEL,
             messages: [
-                {
-                    role: "user",
-                    content: prompt,
-                }
+                { role: "system", content: conceptExplainPrompt(angle) },
+                { role: "user", content: JSON.stringify({ question: topic, shortAnswer, currentExplanation }) },
             ],
             temperature: 0.7,
             top_p: 0.95,
             max_tokens: 2048,
-        });
+            response_format: { type: "json_object" },
+        }, { timeout: 45000, maxRetries: 0 });
 
-        const rawText = completion.choices[0]?.message?.content;
-        if (!rawText) {
-            return res.status(500).json({ message: "AI returned an empty explanation" });
+        const choice = completion.choices[0];
+        if (choice?.finish_reason === "length") {
+            return res.status(502).json({ message: "The explanation was cut off. Please try again." });
         }
 
-        // Strip <think>...</think> reasoning blocks emitted by qwen models
-        const stripped = rawText.replace(/<think>[\s\S]*?<\/think>/gi, '').trim();
-
-        let title = "";
-        let explanation = stripped;
-
-        // Try to strip outer markdown fences if present
-        const cleaned = stripped
-            .replace(/^```(?:json)?\s*/i, "")
-            .replace(/\s*```\s*$/i, "")
-            .trim();
-
-        // Try parsing the cleaned text as JSON
-        const parsed = extractJsonObject(cleaned);
-        if (parsed && typeof parsed === "object") {
-            title = typeof parsed.title === "string" ? parsed.title : "";
-            explanation = typeof parsed.explanation === "string" ? parsed.explanation : stripped;
+        const rawText = choice?.message?.content;
+        const parsed = extractJsonObject(rawText?.replace(/<think>[\s\S]*?<\/think>/gi, ""));
+        let explanation;
+        if (angle === "code") {
+            const code = typeof parsed?.code === "string" ? parsed.code.trim() : "";
+            if (!code) {
+                return res.status(422).json({ message: "No usable code snippet was generated. Try another angle for this question." });
+            }
+            const language = typeof parsed.language === "string" && /^[a-z0-9_+-]+$/i.test(parsed.language)
+                ? parsed.language
+                : "text";
+            explanation = "```" + language + "\n" + code + "\n```";
         } else {
-            // Fallback: try raw stripped text
-            const parsedRaw = extractJsonObject(stripped);
-            if (parsedRaw && typeof parsedRaw === "object") {
-                title = typeof parsedRaw.title === "string" ? parsedRaw.title : "";
-                explanation = typeof parsedRaw.explanation === "string" ? parsedRaw.explanation : stripped;
+            explanation = typeof parsed?.explanation === "string" ? parsed.explanation.trim() : "";
+            if (!explanation) {
+                return res.status(502).json({ message: "The AI returned no usable explanation. Please try again." });
             }
         }
 
-        res.status(200).json({ title, explanation });
+        const normalize = (text) => text.trim().toLowerCase().replace(/\s+/g, " ");
+        const candidate = normalize(explanation);
+        if ([shortAnswer, currentExplanation].some((answer) => normalize(answer).includes(candidate))) {
+            return res.status(422).json({ message: "The AI repeated an existing answer. Try a different angle." });
+        }
 
+        return res.status(200).json({ title: typeof parsed.title === "string" ? parsed.title : "", explanation });
     } catch (error) {
-        const status = error?.status || error?.response?.status || 500;
-        const message = error?.message || "Unknown AI generation error";
-        res.status(status === 404 ? 502 : 500).json({
-            message: status === 404 ? "Groq model unavailable for this account" : "Failed To Generate Explanation",
-            error: message
-        });
+        if (error.status === 429) {
+            const retryAfter = error.headers?.get("retry-after");
+            if (retryAfter) res.set("Retry-After", retryAfter);
+            return res.status(429).json({ message: "The AI provider is busy. Please try again shortly." });
+        }
+        if (error instanceof Groq.APIConnectionTimeoutError) {
+            return res.status(504).json({ message: "The AI took too long to respond. Please try again." });
+        }
+        console.error("Explanation generation failed:", error.status || error.name);
+        return res.status(502).json({ message: "Could not generate an explanation. Please try again." });
     }
 };
 
@@ -228,13 +237,7 @@ const generateMCQQuestions = async (req, res) => {
 
         const prompt = mcqGenerationPrompt(role, candidateExperience, topicToFocus, numberOfQuestions);
 
-        const completion = await getGroqClient().chat.completions.create({
-            model: GROQ_MODEL,
-            messages: [{ role: "user", content: prompt }],
-            temperature: 0.7,
-            top_p: 0.95,
-            max_tokens: 4096,
-        });
+        const completion = await completeQuestionBatch(prompt);
 
         const rawText = completion.choices[0]?.message?.content;
         if (!rawText) return res.status(500).json({ message: "AI returned an empty response" });
@@ -288,13 +291,7 @@ const generateCoreSubjects = async (req, res) => {
         const prompt = coreSubjectsPrompt(role, topicToFocus, numberOfQuestions);
         console.log('[Core Subjects] Prompt generated, length:', prompt.length);
 
-        const completion = await getGroqClient().chat.completions.create({
-            model: GROQ_MODEL,
-            messages: [{ role: "user", content: prompt }],
-            temperature: 0.7,
-            top_p: 0.95,
-            max_tokens: 4096,
-        });
+        const completion = await completeQuestionBatch(prompt);
 
         const rawText = completion.choices[0]?.message?.content;
         console.log('[Core Subjects] Raw AI response length:', rawText?.length || 0);

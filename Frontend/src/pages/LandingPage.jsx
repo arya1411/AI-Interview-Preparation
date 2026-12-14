@@ -1,5 +1,5 @@
 import { useNavigate } from 'react-router-dom'
-import { motion } from 'framer-motion'
+import { motion as Motion } from 'framer-motion'
 import {
   FiTarget,
   FiBookOpen,
@@ -220,7 +220,7 @@ const LandingPage = () => {
                   desc:  'No proprietary flow, no lock-in — just questions, answers, and honest AI feedback.',
                 },
               ].map((card) => (
-                <motion.div
+                <Motion.div
                   key={card.title}
                   className="group relative flex flex-col justify-between rounded-2xl border border-neutral-800 bg-neutral-900 p-7 transition hover:border-neutral-600"
                   initial={{ opacity: 0, y: 20 }}
@@ -239,7 +239,7 @@ const LandingPage = () => {
                   <div className="mt-16" />
                   {/* +20% from text-[12px] → text-sm */}
                   <p className="text-sm leading-relaxed text-neutral-400">{card.desc}</p>
-                </motion.div>
+                </Motion.div>
               ))}
             </div>
           </section>
@@ -247,7 +247,7 @@ const LandingPage = () => {
           <div className="h-px bg-neutral-800" />
 
           {/* STATS */}
-          <motion.section
+          <Motion.section
             id="results"
             className="grid grid-cols-2 gap-y-12 py-20 md:grid-cols-4"
             variants={staggerContainer}
@@ -256,19 +256,19 @@ const LandingPage = () => {
             viewport={{ once: true, amount: 0.25 }}
           >
             {STATS.map((stat) => (
-              <motion.div key={stat.label} className="text-center" variants={itemReveal}>
+              <Motion.div key={stat.label} className="text-center" variants={itemReveal}>
                 {/* +20% from text-5xl → text-6xl */}
                 <p className="text-5xl font-bold tracking-tighter sm:text-6xl">{stat.value}</p>
                 {/* +20% from text-[10px] → text-xs */}
                 <p className="mt-2 text-xs font-bold tracking-[0.2em] text-neutral-500">{stat.label}</p>
-              </motion.div>
+              </Motion.div>
             ))}
-          </motion.section>
+          </Motion.section>
 
           <div className="h-px bg-neutral-800" />
 
           {/* FEATURES */}
-          <motion.section
+          <Motion.section
             id="features"
             className="py-24 lg:py-36"
             variants={sectionReveal}
@@ -277,7 +277,7 @@ const LandingPage = () => {
             viewport={{ once: true, amount: 0.15 }}
           >
             <div className="grid gap-x-16 gap-y-20 lg:grid-cols-12">
-              <motion.div className="lg:col-span-4" variants={itemReveal}>
+              <Motion.div className="lg:col-span-4" variants={itemReveal}>
                 {/* +20% from text-[10px] → text-xs */}
                 <span className="text-xs font-bold tracking-widest uppercase text-neutral-500">Core Capabilities</span>
                 {/* +20% from text-4xl → text-5xl */}
@@ -288,9 +288,9 @@ const LandingPage = () => {
                 <p className="mt-6 text-sm leading-relaxed text-neutral-400">
                   We replaced generic practice with a structured intelligence layer that adapts to your role and experience.
                 </p>
-              </motion.div>
+              </Motion.div>
 
-              <motion.div
+              <Motion.div
                 className="lg:col-span-8"
                 variants={staggerContainer}
                 initial="hidden"
@@ -301,7 +301,7 @@ const LandingPage = () => {
                   {FEATURES.map((feat) => {
                     const Icon = feat.icon
                     return (
-                      <motion.article key={feat.title} className="group" variants={itemReveal}>
+                      <Motion.article key={feat.title} className="group" variants={itemReveal}>
                         <div className="mb-5 flex items-center gap-4">
                           <div className="h-px w-8 bg-neutral-600" />
                           <Icon size={18} className="text-neutral-400" />
@@ -310,18 +310,18 @@ const LandingPage = () => {
                         <h3 className="text-base font-bold tracking-tight text-white">{feat.title}</h3>
                         {/* +20% from text-[12px] → text-sm */}
                         <p className="mt-3 text-sm leading-relaxed text-neutral-400">{feat.desc}</p>
-                      </motion.article>
+                      </Motion.article>
                     )
                   })}
                 </div>
-              </motion.div>
+              </Motion.div>
             </div>
-          </motion.section>
+          </Motion.section>
 
           <div className="h-px bg-neutral-800" />
 
           {/* PRODUCT SCREENSHOT */}
-          <motion.section
+          <Motion.section
             className="py-24 lg:py-36"
             variants={sectionReveal}
             initial="hidden"
@@ -335,7 +335,7 @@ const LandingPage = () => {
               <h2 className="mt-4 text-4xl font-extrabold tracking-tight sm:text-5xl">Inside the prep workspace</h2>
             </div>
 
-            <motion.div
+            <Motion.div
               className="overflow-hidden rounded-2xl border border-neutral-800 bg-neutral-950"
               initial={{ opacity: 0, y: 28, scale: 0.98 }}
               whileInView={{ opacity: 1, y: 0, scale: 1 }}
@@ -353,7 +353,7 @@ const LandingPage = () => {
               </div>
               <div className="relative bg-black p-3 sm:p-4">
                 <div className="absolute inset-0 bg-[radial-gradient(circle_at_top,rgba(255,255,255,0.05),transparent_50%)]" />
-                <motion.img
+                <Motion.img
                   src={sessionPreview}
                   alt="PrepAI dashboard preview"
                   className="relative z-10 w-full rounded-xl border border-white/10 object-cover"
@@ -361,13 +361,13 @@ const LandingPage = () => {
                   transition={{ duration: 0.25 }}
                 />
               </div>
-            </motion.div>
-          </motion.section>
+            </Motion.div>
+          </Motion.section>
 
           <div className="h-px bg-neutral-800" />
 
           {/* CTA */}
-          <motion.section
+          <Motion.section
             className="py-24 lg:py-36"
             variants={sectionReveal}
             initial="hidden"
@@ -397,10 +397,10 @@ const LandingPage = () => {
                 Sign In →
               </button>
             </div>
-          </motion.section>
+          </Motion.section>
 
           {/* FOOTER */}
-          <motion.footer
+          <Motion.footer
             className="flex flex-col items-center justify-between gap-6 border-t border-neutral-800 py-10 md:flex-row"
             variants={sectionReveal}
             initial="hidden"
@@ -416,7 +416,7 @@ const LandingPage = () => {
               <a href="#" className="text-xs font-bold tracking-widest uppercase text-neutral-500 transition hover:text-white">Privacy</a>
               <a href="#" className="text-xs font-bold tracking-widest uppercase text-neutral-500 transition hover:text-white">Terms</a>
             </div>
-          </motion.footer>
+          </Motion.footer>
 
         </div>
       </div>

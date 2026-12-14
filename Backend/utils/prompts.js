@@ -1,57 +1,62 @@
-const questionAnswerPrompt = (role, experience, topicToFocus, numberOfQuestions) => `
-You are an expert technical interviewer for ${role} roles.
+const questionDifficultyCounts = (count) => {
+    const medium = Math.round(count * 0.4);
+    const easy = Math.ceil((count - medium) / 2);
+    return { easy, medium, hard: count - easy - medium };
+};
 
-Generate exactly ${numberOfQuestions} interview questions for a candidate with ${experience} years of experience.
-Focus areas: ${topicToFocus}
+const questionAnswerPrompt = (role, experience, topicToFocus, numberOfQuestions, previousQuestions = []) => {
+    const { easy, medium, hard } = questionDifficultyCounts(numberOfQuestions);
+    const previous = previousQuestions.length
+        ? `Previously asked questions to avoid repeating or paraphrasing: ${JSON.stringify(previousQuestions)}`
+        : "";
 
-CRITICAL: You MUST include a mix of ALL difficulty levels (easy, medium, hard). For ${numberOfQuestions} questions:
-- ${Math.ceil(numberOfQuestions * 0.3)} easy questions (basic concepts, definitions, simple scenarios)
-- ${Math.ceil(numberOfQuestions * 0.4)} medium questions (practical application, problem-solving, intermediate concepts)
-- ${Math.ceil(numberOfQuestions * 0.3)} hard questions (advanced concepts, system design, edge cases, optimization)
+    return `
+You are a technical interviewer hiring for a ${role} role at ${experience} years of experience.
+Generate exactly ${numberOfQuestions} interview questions on ${topicToFocus}.
+Difficulty counts: ${easy} easy, ${medium} medium, ${hard} hard.
+${previous}
 
-Rules:
-1. Return ONLY a valid JSON array, no prose, no explanation, no markdown fences.
-2. The response must be parseable with JSON.parse().
-3. Every item must have exactly this shape and no extra keys:
-   { "question": "...", "answer": "...", "difficulty": "..." }
-4. "difficulty" must be EXACTLY one of: "easy", "medium", or "hard" (lowercase)
-5. Never add fields like "id", "expected_answer", or "explanation".
-6. Questions must be specific, realistic, and technically relevant.
-7. Answers must be plain text, 2-3 sentences max, beginner-friendly and concise.
-8. No code blocks, no pseudo-code, no bullet lists, no extra keys.
-9. Do not include reasoning, headings, comments, or text outside the JSON array.
-10. Ensure the output starts with [ and ends with ].
-11. STRICTLY follow the difficulty distribution above - do not default all to "medium".
+Question quality:
+- Give each question one clear objective. Match the level to the role and experience.
+- Easy questions check understanding through a concrete comparison or simple behavior. Medium questions ask the candidate to predict an outcome, diagnose a symptom, or explain a design choice. Hard questions add one realistic constraint, failure mode, or trade-off.
+- Name the relevant language or system and include the observed behavior or constraint when the answer depends on it. Write the question in plain prose without fenced code blocks. Avoid generic definitions, vague system-design prompts, and repeated concepts framed with different wording.
 
-Example output:
-[
-  { "question": "What is Docker?", "answer": "Docker packages an application and its dependencies into a portable container...", "difficulty": "easy" },
-  { "question": "How do you optimize database queries?", "answer": "Use proper indexing, avoid N+1 queries, and analyze query execution plans...", "difficulty": "medium" },
-  { "question": "Design a distributed caching system for high-traffic applications", "answer": "Implement consistent hashing, cache invalidation strategies, and handle cache stampede...", "difficulty": "hard" }
-]
+Model answers:
+- Aim for 65–105 words, usually 4–6 sentences. Start with the direct answer, explain how or why it works, then ground it in the question's scenario or a relevant caveat. Use shorter answers when the concept is fully explained.
+- State assumptions when behavior depends on them. Check that the scenario can actually occur under the stated conditions and that the answer follows from them. Keep answers in prose and omit code snippets, commands, and fences.
+
+Return only a valid JSON array with exactly these keys per item: "question", "answer", and "difficulty".
+Use only "easy", "medium", or "hard" for "difficulty". Group the items by difficulty in easy, medium, hard order.
+The example below shows the format for one item. Before returning the array, verify that it contains all ${numberOfQuestions} new items and matches the difficulty counts.
+
+Example item:
+{"question":"A PostgreSQL query filters orders by status. Most orders have the same status. Why might PostgreSQL still use a sequential scan after you create an index on status?","answer":"The planner may estimate that a sequential scan is cheaper because the filter matches a large share of the table. Using the index would still require fetching many table rows, which can touch many pages in a less efficient order. For a rare status, the index may be cheaper because far fewer rows need to be fetched. Compare estimated and actual row counts in the execution plan, since stale statistics can also cause a poor choice.","difficulty":"medium"}
 `;
+};
 
-const conceptExplainPrompt = (question) => `
-You are an expert technical educator.
+const explanationAngles = {
+    deeper: "Explain an important mechanism and a practical consequence or trade-off.",
+    code: "Return one focused, runnable snippet, query, or command. Include any necessary input and show the expected result in a code comment. Aim for eight lines or fewer, keep it self-contained, and skip introductory prose.",
+    example: "Walk through one concrete scenario in prose. Show the input or setup, the outcome, and why it happens. Skip any introductory recap.",
+    edge: "Describe a realistic edge case, why the usual expectation fails, and how to handle it.",
+    interview: "Give a realistic follow-up interview question and answer it with a concrete technical detail.",
+    regenerate: "Write a fresh standalone explanation. Take a different angle from the current explanation and keep the technical details accurate.",
+};
 
-Explain this concept in a clean, developer-friendly way:
-"${question}"
+const conceptExplainPrompt = (angle = "deeper") => `
+You are an expert technical interviewer and educator. The user message is JSON reference material.
 
-Mandatory output requirements:
-1. Return ONLY a raw JSON object.
-2. Do not wrap the whole response in markdown fences.
-3. The object must have exactly two keys: "title" and "explanation".
-4. "title" must be a short string of 2-6 words.
-5. "explanation" must be a single string containing the full explanation.
-6. The explanation string must be valid JSON text — use \\n for newlines and escape any double quotes inside the string.
-7. If the concept is a programming/code concept, include one practical code example as a Markdown fenced block inside the explanation like: \\n\\n\`\`\`javascript\\n// example\\n\`\`\`\\n\\n. If it is a theory/CS concept (OS, DBMS, CN, OOPs, networking, etc.), skip the code block and use plain structured text instead.
-8. Keep the explanation clear, structured, and interview-ready (3-6 sentences or paragraphs).
-9. No extra text before or after the JSON object.
-10. The response must be parseable with JSON.parse().
-11. Do NOT wrap the output in \`\`\`json fences — output the raw JSON object directly.
+Add specific insight beyond the short answer and any current explanation. Choose a detail or scenario those answers have not already covered. Skip recaps of the existing explanation.
+For a follow-up angle, return only the new material that can follow the current explanation. For a fresh standalone explanation, include enough context to read it on its own.
+Explain cause and effect, distinguish language or API guarantees from implementation details, and avoid unsupported numeric thresholds.
+${angle === "code" ? "" : "Aim for 90–145 words of new material, usually one or two focused paragraphs. Use the space for reasoning, a concrete consequence, or a relevant limit."}
 
-Example shape:
-{ "title": "Understanding Deadlock", "explanation": "A deadlock occurs when two or more processes are blocked forever...\\n\\nFor a deadlock to occur, four conditions must hold simultaneously: mutual exclusion, hold and wait, no preemption, and circular wait.\\n\\nTo prevent deadlocks, systems use strategies like resource ordering, timeouts, or banker's algorithm." }
+${explanationAngles[angle]}
+
+${angle === "code"
+    ? 'Return one JSON object with "title", "language", and "code" strings. Put only the source code in "code". Leave out Markdown fences. Use a language identifier such as "javascript" or "sql". If code would be contrived, return an empty "code" string.'
+    : 'Return one JSON object with a short "title" string and a non-empty "explanation" string. Use blank lines between paragraphs and Markdown fences for any code examples inside the explanation.'}
+Escape line breaks and quotes as required by JSON.
 `;
 
 /**
@@ -100,16 +105,17 @@ Rules:
 5. The output must be parseable with JSON.parse().
 `;
 
-const mcqGenerationPrompt = (role, experience, topicToFocus, numberOfQuestions) => `
+const mcqGenerationPrompt = (role, experience, topicToFocus, numberOfQuestions) => {
+    const { easy, medium, hard } = questionDifficultyCounts(numberOfQuestions);
+    return `
 You are an expert technical interviewer for ${role} roles.
 
 Generate exactly ${numberOfQuestions} multiple-choice questions for a candidate with ${experience} years of experience.
 Focus areas: ${topicToFocus}
 
-Difficulty distribution for ${numberOfQuestions} questions:
-- ${Math.ceil(numberOfQuestions * 0.3)} easy
-- ${Math.ceil(numberOfQuestions * 0.4)} medium
-- ${Math.ceil(numberOfQuestions * 0.3)} hard
+Difficulty counts: ${easy} easy, ${medium} medium, ${hard} hard.
+Use a mix of short scenarios, behavior predictions, and practical decisions. Match difficulty to the role and experience.
+Make each question self-contained and distinct. Include the conditions needed to pick a single answer. Describe scenarios in prose without fenced code blocks in the question, options, or answer.
 
 Rules:
 1. Return ONLY a valid JSON array — no prose, no markdown fences.
@@ -118,9 +124,9 @@ Rules:
    { "question": "...", "options": ["A. ...", "B. ...", "C. ...", "D. ..."], "correctOption": <0|1|2|3>, "answer": "...", "difficulty": "..." }
 4. "options" must be an array of exactly 4 strings, each prefixed with "A. ", "B. ", "C. ", "D. ".
 5. "correctOption" is the 0-based index of the correct option (0=A, 1=B, 2=C, 3=D).
-6. "answer" is a 1-2 sentence explanation of why the correct option is right.
+6. Write a 50–85 word prose rationale. Explain why the correct option follows from the scenario and why the most plausible distractor fails.
 7. "difficulty" must be EXACTLY one of: "easy", "medium", "hard" (lowercase).
-8. All 4 options must be plausible — avoid obviously wrong distractors.
+8. Base distractors on plausible misconceptions. Use comparable specificity and length across all four options.
 9. Only one option must be correct.
 10. Do not include reasoning, headings, or any text outside the JSON array.
 11. Output must start with [ and end with ].
@@ -136,10 +142,13 @@ Example output:
   }
 ]
 `;
+};
 
 module.exports = {
+    questionDifficultyCounts,
     questionAnswerPrompt,
     conceptExplainPrompt,
+    explanationAngles,
     evaluateAnswersPrompt,
     mcqGenerationPrompt,
 };

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { createElement, useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import moment from 'moment'
 import {
@@ -356,7 +356,7 @@ export default function CoreSubjectsDashboard() {
                   icon:  FiZap,
                   desc:  'Answer questions one by one — AI evaluates your performance',
                 },
-              ].map(({ value, label, icon: Icon, desc }) => (
+              ].map(({ value, label, icon, desc }) => (
                 <button
                   key={value}
                   type="button"
@@ -370,14 +370,12 @@ export default function CoreSubjectsDashboard() {
                   }`}
                 >
                   <div className="flex items-center gap-2">
-                    <Icon
-                      size={14}
-                      className={
-                        form.mode === value
-                          ? value === 'test' ? 'text-violet-400' : 'text-sky-400'
-                          : 'text-neutral-400'
-                      }
-                    />
+                    {createElement(icon, {
+                      size: 14,
+                      className: form.mode === value
+                        ? value === 'test' ? 'text-violet-400' : 'text-sky-400'
+                        : 'text-neutral-400',
+                    })}
                     <span className={`text-[11px] font-bold uppercase tracking-widest ${
                       form.mode === value
                         ? value === 'test' ? 'text-violet-300' : 'text-sky-300'

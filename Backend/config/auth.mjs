@@ -13,7 +13,7 @@ if (!BETTER_AUTH_SECRET || BETTER_AUTH_SECRET.length < 32) {
     throw new Error('Set BETTER_AUTH_SECRET to a random value of at least 32 characters.');
 }
 
-const baseURL = BETTER_AUTH_URL || `http://localhost:${process.env.PORT || 5000}`;
+const baseURL = BETTER_AUTH_URL || `http://localhost:${process.env.PORT || 8000}`;
 const clientURL = CLIENT_URL || 'http://localhost:5173';
 const mail = SMTP_URL && AUTH_EMAIL_FROM ? nodemailer.createTransport(SMTP_URL) : null;
 

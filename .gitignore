@@ -19,5 +19,10 @@ pnpm-debug.log*
 frontend/build
 backend/dist
 
+# Local profile uploads
+/Backend/uploads/
+
 # OS
 .DS_Store
+
+/.codex/

@@ -1,4 +1,4 @@
-import { motion, AnimatePresence } from 'framer-motion'
+import { motion as Motion, AnimatePresence } from 'framer-motion'
 import { FiX } from 'react-icons/fi'
 
 const backdropVariants = {
@@ -16,7 +16,7 @@ const Modal = ({ open, title, children, onClose }) => {
   return (
     <AnimatePresence>
       {open && (
-        <motion.div
+        <Motion.div
           className="fixed inset-0 z-50 grid place-items-center p-4"
           variants={backdropVariants}
           initial="hidden"
@@ -24,13 +24,13 @@ const Modal = ({ open, title, children, onClose }) => {
           exit="hidden"
         >
           {/* Backdrop */}
-          <motion.div
+          <Motion.div
             className="absolute inset-0 bg-black/40 backdrop-blur-[2px] dark:bg-black/60"
             onClick={onClose}
           />
 
           {/* Panel */}
-          <motion.div
+          <Motion.div
             className="relative w-full max-w-2xl border border-neutral-200 bg-white shadow-2xl dark:border-neutral-800 dark:bg-neutral-950"
             variants={panelVariants}
           >
@@ -48,8 +48,8 @@ const Modal = ({ open, title, children, onClose }) => {
             </div>
 
             <div className="px-8 py-8">{children}</div>
-          </motion.div>
-        </motion.div>
+          </Motion.div>
+        </Motion.div>
       )}
     </AnimatePresence>
   )

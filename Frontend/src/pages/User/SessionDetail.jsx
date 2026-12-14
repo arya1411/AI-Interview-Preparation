@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
-import { motion, AnimatePresence } from 'framer-motion'
+import { motion as Motion, AnimatePresence } from 'framer-motion'
 import { Prism as SyntaxHighlighter } from 'react-syntax-highlighter'
 import { oneDark } from 'react-syntax-highlighter/dist/esm/styles/prism'
 import {
@@ -23,19 +23,26 @@ import Modal from '../../components/Modal'
 import { getErrorMessage, normalizeQuestions, parseQuestionsResponse } from '../../utils/helper'
 import { notifyError, notifySuccess } from '../../utils/toast'
 
-// Extract markdown fenced code blocks
-const extractCodeBlocks = (text = '') => {
-  const regex = /```([a-zA-Z0-9_+-]+)?\s*\r?\n([\s\S]*?)```/g
-  const blocks = []
-  let match
-  while ((match = regex.exec(text)) !== null) {
-    blocks.push({ language: match[1] || 'javascript', code: match[2] || '' })
+const answerParts = (text) => {
+  const fence = /```([a-zA-Z0-9_+-]*)[ \t]*\r?\n([\s\S]*?)```/g
+  const parts = []
+  let cursor = 0
+  for (const match of text.matchAll(fence)) {
+    parts.push({ text: text.slice(cursor, match.index).trim() })
+    parts.push({ language: match[1] || 'text', code: match[2] })
+    cursor = match.index + match[0].length
   }
-  return blocks
+  parts.push({ text: text.slice(cursor).trim() })
+  return parts.filter((part) => part.text || part.code)
 }
 
-// Remove code blocks from text
-const stripCodeBlocks = (text = '') => text.replace(/```[\s\S]*?```/g, '').replace(/\n{3,}/g, '\n\n').trim()
+const followUpAngles = [
+  ['code', 'Code snippet'],
+  ['example', 'Example'],
+  ['edge', 'Edge case'],
+  ['interview', 'Interview follow-up'],
+  ['regenerate', 'Regenerate'],
+]
 
 const SessionDetail = () => {
   const { id } = useParams()
@@ -44,6 +51,7 @@ const SessionDetail = () => {
   const [openQuestions, setOpenQuestions] = useState({})
   const [explanations, setExplanations] = useState({})
   const [loadingExplain, setLoadingExplain] = useState({})
+  const explanationRequests = useRef(new Set())
   const [generatingMore, setGeneratingMore] = useState(false)
   const [copiedBlockId, setCopiedBlockId] = useState(null)
   const [noteDialog, setNoteDialog] = useState({ open: false, questionId: null, text: '' })
@@ -53,22 +61,7 @@ const SessionDetail = () => {
     try {
       const { data } = await axiosInstance.get(API_PATH.SESSION.GET_ONE(id))
       const payload = data.session || {}
-      const questions = normalizeQuestions(payload.questions || [])
-      
-      // Load explanations from database
-      const explanationsMap = {}
-      questions.forEach(q => {
-        if (q.explanation) {
-          explanationsMap[q._id || q.id] = {
-            title: '',
-            text: stripCodeBlocks(q.explanation),
-            codeBlocks: extractCodeBlocks(q.explanation),
-          }
-        }
-      })
-      
-      setExplanations(explanationsMap)
-      setSession({ ...payload, questions })
+      setSession({ ...payload, questions: normalizeQuestions(payload.questions || []) })
     } catch (error) {
       notifyError(getErrorMessage(error, 'Failed to load session'))
     }
@@ -78,49 +71,49 @@ const SessionDetail = () => {
     fetchSession()
   }, [fetchSession])
 
-  const fetchExplanation = async (questionId, topic) => {
-    setLoadingExplain((prev) => ({ ...prev, [questionId]: true }))
+  const saveExplanation = async (questionId, text) => {
+    setLoadingExplain((prev) => ({ ...prev, [questionId]: 'Saving…' }))
+    let saveFailed = false
     try {
-      const { data } = await axiosInstance.post(API_PATH.AI.GENERATE_EXPLANATION, { topic })
-      const rawExplanation = data.explanation || ''
-      const explanationData = {
-        title: data.title || '',
-        text: stripCodeBlocks(rawExplanation),
-        codeBlocks: extractCodeBlocks(rawExplanation),
-      }
-      
-      // Save explanation to database
-      await axiosInstance.post(API_PATH.QUESTION.EXPLANATION(questionId), { explanation: rawExplanation })
-      
-      setExplanations((prev) => ({
-        ...prev,
-        [questionId]: explanationData,
-      }))
-    } catch (error) {
-      notifyError(getErrorMessage(error, 'Could not generate explanation'))
-    } finally {
-      setLoadingExplain((prev) => ({ ...prev, [questionId]: false }))
+      await axiosInstance.post(API_PATH.QUESTION.EXPLANATION(questionId), { explanation: text })
+    } catch {
+      saveFailed = true
     }
+    setExplanations((prev) => ({ ...prev, [questionId]: { text, saveFailed } }))
   }
 
-  const onRegenerateExplain = async (questionId, topic) => {
-    setLoadingExplain((prev) => ({ ...prev, [questionId]: true }))
+  const onExplain = async (question, angle) => {
+    const questionId = question._id
+    if (explanationRequests.current.has(questionId)) return
+    explanationRequests.current.add(questionId)
     try {
-      const { data } = await axiosInstance.post(API_PATH.AI.GENERATE_EXPLANATION, { topic })
-      const rawExplanation = data.explanation || ''
-      setExplanations((prev) => ({
-        ...prev,
-        [questionId]: {
-          title: data.title || '',
-          text: stripCodeBlocks(rawExplanation),
-          codeBlocks: extractCodeBlocks(rawExplanation),
-        },
-      }))
-      notifySuccess('Explanation regenerated')
+      const currentExplanation = explanations[questionId]?.text || question.explanation
+      if (angle === 'retry-save') {
+        await saveExplanation(questionId, currentExplanation)
+        return
+      }
+
+      setLoadingExplain((prev) => ({ ...prev, [questionId]: 'Generating…' }))
+      const { data } = await axiosInstance.post(API_PATH.AI.GENERATE_EXPLANATION, {
+        topic: question.question,
+        shortAnswer: question.answer,
+        currentExplanation: currentExplanation.slice(-12000),
+        angle,
+      })
+      const newText = data.explanation.trim()
+      const text = angle === 'regenerate' || !currentExplanation
+        ? newText
+        : `${currentExplanation}\n\n${newText}`
+      setExplanations((prev) => ({ ...prev, [questionId]: { text, saveFailed: false } }))
+      await saveExplanation(questionId, text)
     } catch (error) {
-      notifyError(getErrorMessage(error, 'Could not regenerate explanation'))
+      const retryAfter = Number(error.response?.headers?.['retry-after'])
+      notifyError(error.response?.status === 429 && retryAfter > 0
+        ? `AI request limit reached. Try again in ${Math.ceil(retryAfter)} seconds.`
+        : getErrorMessage(error, 'Could not generate explanation'))
     } finally {
-      setLoadingExplain((prev) => ({ ...prev, [questionId]: false }))
+      explanationRequests.current.delete(questionId)
+      setLoadingExplain((prev) => ({ ...prev, [questionId]: null }))
     }
   }
 
@@ -181,7 +174,8 @@ const SessionDetail = () => {
       doc.text('Answer:', margin, yPosition)
       yPosition += 5
       doc.setFont('helvetica', 'normal')
-      const answerLines = doc.splitTextToSize(q.answer || 'No answer provided', maxWidth)
+      const answerText = answerParts(q.answer).map((part) => part.text ?? part.code.trimEnd()).join('\n\n')
+      const answerLines = doc.splitTextToSize(answerText || 'No answer provided', maxWidth)
       doc.text(answerLines, margin, yPosition)
       yPosition += answerLines.length * 5 + 15
     })
@@ -190,16 +184,6 @@ const SessionDetail = () => {
     const fileName = `${session.role.replace(/\s+/g, '_')}_session_${id?.slice(-6)}.pdf`
     doc.save(fileName)
     notifySuccess('PDF exported successfully')
-  }
-
-  const toggleQuestion = (questionId, questionText) => {
-    setOpenQuestions((prev) => {
-      const willOpen = !prev[questionId]
-      if (willOpen && !explanations[questionId]) {
-        fetchExplanation(questionId, questionText)
-      }
-      return { ...prev, [questionId]: willOpen }
-    })
   }
 
   const onPinQuestion = async (questionId) => {
@@ -231,6 +215,7 @@ const SessionDetail = () => {
         experience: session.experince || session.experience || 0,
         topicToFocus: session.topicsToFocus || session.topicToFocus || '',
         numberOfQuestions: 10,
+        previousQuestions: session.questions.slice(-30).map((question) => question.question),
       })
       const generated = normalizeQuestions(parseQuestionsResponse(aiData))
       await axiosInstance.post(API_PATH.QUESTION.ADD_TO_SESSION, {
@@ -238,7 +223,7 @@ const SessionDetail = () => {
         questions: generated,
       })
       await fetchSession()
-      notifySuccess('10 more questions added!')
+      notifySuccess(`${generated.length} more ${generated.length === 1 ? 'question' : 'questions'} added!`)
     } catch (error) {
       notifyError(getErrorMessage(error, 'Could not generate more questions'))
     } finally {
@@ -255,6 +240,29 @@ const SessionDetail = () => {
       notifyError('Unable to copy code')
     }
   }
+
+  const renderAnswer = (answer, sectionId) => answerParts(answer).map((part, index) => {
+    if (part.text) {
+      return <p key={index} className="whitespace-pre-line text-sm leading-relaxed text-neutral-200">{part.text}</p>
+    }
+
+    const blockId = `${sectionId}-${index}`
+    return (
+      <div key={index} className="overflow-hidden rounded-lg border border-neutral-800">
+        <div className="flex items-center justify-between border-b border-neutral-800 bg-neutral-900 px-4 py-2">
+          <div className="flex items-center gap-2 text-[11px] font-bold tracking-widest text-neutral-300 uppercase">
+            <FiCode size={13} /> {part.language}
+          </div>
+          <button type="button" onClick={() => onCopyCode(part.code, blockId)} className="text-neutral-400 transition hover:text-white" aria-label="Copy code">
+            {copiedBlockId === blockId ? <FiCheck size={14} /> : <FiCopy size={14} />}
+          </button>
+        </div>
+        <SyntaxHighlighter language={part.language} style={oneDark} wrapLongLines customStyle={{ borderRadius: 0, margin: 0, background: '#0f1117', padding: '16px', fontSize: '12px', lineHeight: 1.6, border: 'none' }} codeTagProps={{ style: { fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace' } }}>
+          {part.code}
+        </SyntaxHighlighter>
+      </div>
+    )
+  })
 
   const openNoteDialog = (question) => {
     setNoteDialog({ open: true, questionId: question._id, text: question.note || '' })
@@ -339,15 +347,17 @@ const SessionDetail = () => {
       <div className="overflow-hidden rounded-xl border border-neutral-800 bg-neutral-950">
         {filteredQuestions.map((q, index) => {
           const isOpen = Boolean(openQuestions[q._id])
-          const explData = explanations[q._id]
-          const isLoadingExplain = Boolean(loadingExplain[q._id])
+          const localExplanation = explanations[q._id]
+          const explanation = localExplanation?.text || q.explanation
+          const explanationStatus = loadingExplain[q._id]
+          const shortAnswer = isOpen && answerParts(q.answer).map((part) => part.text).filter(Boolean).join('\n\n')
 
           return (
             <article key={q._id || `${q.question}-${index}`} className="border-b border-neutral-800 last:border-b-0">
               <div className="group px-5 py-5 transition-colors hover:bg-neutral-900/60">
-                <button type="button" onClick={() => toggleQuestion(q._id, q.question)} className="flex w-full items-center gap-4 text-left">
+                <button type="button" aria-expanded={isOpen} onClick={() => setOpenQuestions((prev) => ({ ...prev, [q._id]: !prev[q._id] }))} className="flex w-full items-center gap-4 text-left">
                   <span className="text-[11px] font-bold tracking-widest text-neutral-500">{String(index + 1).padStart(2, '0')}</span>
-                  <span className="flex-1 text-[15px] font-extrabold leading-tight tracking-tight text-white uppercase">{q.question}</span>
+                  <span className="flex-1 whitespace-pre-line text-[15px] font-extrabold leading-tight tracking-tight text-white">{q.question}</span>
                   <div className="flex shrink-0 items-center gap-3">
                     <span className={`px-2 py-1 text-[9px] font-bold uppercase tracking-wider rounded ${
                       q.difficulty === 'easy' ? 'bg-green-900/30 text-green-400 border border-green-800' :
@@ -366,7 +376,7 @@ const SessionDetail = () => {
 
               <AnimatePresence mode="wait">
                 {isOpen && (
-                  <motion.div initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -10 }} transition={{ duration: 0.15 }} className="overflow-hidden">
+                  <Motion.div initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -10 }} transition={{ duration: 0.15 }} className="overflow-hidden">
                     <div className="border-t border-neutral-800 px-6 pb-8 pt-6 space-y-6">
                       <div className="flex flex-wrap gap-3">
                         <button onClick={() => onPinQuestion(q._id)} className={`border px-4 py-2 text-[10px] font-bold uppercase tracking-widest transition ${q.isPinned ? 'border-white bg-white text-black' : 'border-neutral-700 text-neutral-300 hover:border-white hover:text-white'}`}>
@@ -375,48 +385,48 @@ const SessionDetail = () => {
                         <button type="button" onClick={() => openNoteDialog(q)} className="flex items-center gap-2 border border-neutral-700 px-4 py-2 text-[10px] font-bold uppercase tracking-widest text-neutral-300 transition hover:border-white hover:text-white">
                           <FiEdit3 size={12} /> Note
                         </button>
-                        <button type="button" onClick={() => onRegenerateExplain(q._id, q.question)} disabled={isLoadingExplain} className="ml-auto flex items-center gap-2 border border-neutral-700 px-4 py-2 text-[10px] font-bold uppercase tracking-widest text-neutral-300 transition hover:border-white hover:text-white disabled:cursor-not-allowed disabled:opacity-40">
-                          <FiRefreshCw size={12} className={isLoadingExplain ? 'animate-spin' : ''} /> Regenerate
-                        </button>
                       </div>
 
-                      {isLoadingExplain && (
-                        <div className="flex items-center gap-3 py-2">
-                          <div className="h-1 w-1 animate-bounce rounded-full bg-neutral-500" style={{ animationDelay: '0ms' }} />
-                          <div className="h-1 w-1 animate-bounce rounded-full bg-neutral-500" style={{ animationDelay: '150ms' }} />
-                          <div className="h-1 w-1 animate-bounce rounded-full bg-neutral-500" style={{ animationDelay: '300ms' }} />
-                          <p className="text-[10px] font-bold uppercase tracking-widest text-neutral-500">Synthesizing...</p>
+                      {shortAnswer && (
+                        <div className="space-y-2">
+                          <h4 className="text-[10px] font-bold uppercase tracking-widest text-neutral-400">Model Answer</h4>
+                          <p className="whitespace-pre-line text-sm leading-relaxed text-neutral-200">{shortAnswer}</p>
                         </div>
                       )}
 
-                      {!isLoadingExplain && explData && (
-                        <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="space-y-6">
-                          {explData.title && <h4 className="text-base font-extrabold uppercase tracking-widest text-white">{explData.title}</h4>}
-                          {explData.text && (
-                            <div className="border border-neutral-800 bg-neutral-900/30 p-6">
-                              <p className="mb-3 text-[10px] font-bold tracking-widest text-neutral-400 uppercase">Detailed Explanation</p>
-                              <p className="whitespace-pre-line text-sm font-medium leading-relaxed tracking-wide text-neutral-200">{explData.text}</p>
-                            </div>
-                          )}
-                          {explData.codeBlocks.map((block, bIdx) => (
-                            <div key={bIdx} className="overflow-hidden rounded-lg border border-neutral-800">
-                              <div className="flex items-center justify-between border-b border-neutral-800 bg-neutral-900 px-4 py-2">
-                                <div className="flex items-center gap-2 text-[11px] font-bold tracking-widest text-neutral-300 uppercase">
-                                  <FiCode size={13} /> {block.language}
-                                </div>
-                                <button type="button" onClick={() => onCopyCode(block.code, `${q._id}-${bIdx}`)} className="text-neutral-400 transition hover:text-white" aria-label="Copy code">
-                                  {copiedBlockId === `${q._id}-${bIdx}` ? <FiCheck size={14} /> : <FiCopy size={14} />}
-                                </button>
-                              </div>
-                              <SyntaxHighlighter language={block.language} style={oneDark} wrapLongLines customStyle={{ borderRadius: 0, margin: 0, background: '#0f1117', padding: '16px', fontSize: '12px', lineHeight: 1.6, border: 'none' }} codeTagProps={{ style: { fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace', background: 'transparent' } }}>
-                                {block.code}
-                              </SyntaxHighlighter>
-                            </div>
-                          ))}
-                        </motion.div>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <button type="button" onClick={() => onExplain(q, 'deeper')} disabled={Boolean(explanationStatus)} className="bg-white px-4 py-2 text-[10px] font-bold uppercase tracking-widest text-black disabled:cursor-not-allowed disabled:opacity-40">
+                          Go Deeper
+                        </button>
+                        {followUpAngles.filter(([angle]) => explanation || angle === 'code').map(([angle, label]) => (
+                          <button key={angle} type="button" onClick={() => onExplain(q, angle)} disabled={Boolean(explanationStatus)} className="border border-neutral-700 px-4 py-2 text-[10px] font-bold uppercase tracking-widest text-neutral-300 hover:border-white hover:text-white disabled:cursor-not-allowed disabled:opacity-40">
+                            {label}
+                          </button>
+                        ))}
+                        {explanationStatus && (
+                          <span role="status" className="flex items-center gap-2 text-xs text-neutral-400">
+                            <FiRefreshCw size={12} className="animate-spin" /> {explanationStatus}
+                          </span>
+                        )}
+                      </div>
+
+                      {localExplanation?.saveFailed && (
+                        <div className="flex flex-wrap items-center gap-3 text-sm text-amber-300" role="status">
+                          <span>Explanation could not be saved.</span>
+                          <button type="button" onClick={() => onExplain(q, 'retry-save')} disabled={Boolean(explanationStatus)} className="underline disabled:opacity-40">
+                            Retry save
+                          </button>
+                        </div>
+                      )}
+
+                      {explanation && (
+                        <Motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="space-y-4 border border-neutral-800 bg-neutral-900/30 p-6">
+                          <h4 className="text-[10px] font-bold uppercase tracking-widest text-neutral-400">Detailed Explanation</h4>
+                          {renderAnswer(explanation, `detailed-${q._id}`)}
+                        </Motion.div>
                       )}
                     </div>
-                  </motion.div>
+                  </Motion.div>
                 )}
               </AnimatePresence>
             </article>
