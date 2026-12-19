@@ -10,7 +10,6 @@ import Modal from '../../components/Modal'
 import axiosInstance from '../../utils/axiosInstance'
 import { API_PATH } from '../../utils/apiPath'
 import { getErrorMessage } from '../../utils/helper'
-import { roles } from '../../utils/roles'
 import { notifyError, notifySuccess } from '../../utils/toast'
 
 // ── constants ─────────────────────────────────────────────────────────────────
@@ -50,11 +49,8 @@ export default function CoreSubjectsDashboard() {
   const [busy, setBusy]                 = useState(false)
 
   const [form, setForm] = useState({
-    role:         roles[0]?.role || '',
-    topicToFocus: roles[0]?.role || '',
-    mode:         'preparation',  // 'preparation' | 'test'
-    // Core subjects are always descriptive — MCQ makes no sense for theory questions
-    // questionFormat is fixed to 'descriptive' and not exposed to the user
+    topicToFocus: '',
+    mode: 'preparation',
   })
 
   // ── fetch ──────────────────────────────────────────────────────────────────
@@ -75,23 +71,25 @@ export default function CoreSubjectsDashboard() {
   // ── create ─────────────────────────────────────────────────────────────────
   const onCreateSession = async (e) => {
     e.preventDefault()
+    const topicToFocus = form.topicToFocus.trim()
+    if (!topicToFocus) {
+      notifyError('Enter a domain subject')
+      return
+    }
     setBusy(true)
     try {
       // 1. Generate questions via AI
       const { data: aiData } = await axiosInstance.post(API_PATH.AI.GENERATE_CORE_SUBJECTS, {
-        role: form.role,
-        topicToFocus: form.topicToFocus,
+        topicToFocus,
         numberOfQuestions: NUMBER_OF_QUESTIONS,
       })
 
       const generated = Array.isArray(aiData) ? aiData : []
       if (!generated.length) throw new Error('No questions returned from AI')
 
-      // 2. Create session — type='core', questionFormat depends on mode
+      // 2. Save the same descriptive questions for preparation and test mode.
       const { data: sessionData } = await axiosInstance.post(API_PATH.SESSION.CREATE, {
-        role: form.role,
-        experience: 'Core Subjects',
-        topicToFocus: form.topicToFocus,
+        topicToFocus,
         type: 'core',
         questionFormat: 'descriptive', // always descriptive — core is theory-based
         questions: generated.map((q) => ({
@@ -211,14 +209,8 @@ export default function CoreSubjectsDashboard() {
 
                   {/* Info */}
                   <div className="min-w-0 flex-1">
-                    <div className="flex flex-wrap items-center gap-2 mb-1">
-                      <p className="text-[9px] font-bold uppercase tracking-widest text-neutral-500">ROLE</p>
-                      <span className="text-[9px] text-neutral-600">·</span>
-                      <p className="text-[9px] font-bold uppercase tracking-widest text-neutral-500">CORE SUBJECTS</p>
-                    </div>
-
                     <h3 className="truncate text-base font-extrabold uppercase tracking-tight text-white">
-                      {session.role}
+                      {session.topicsToFocus || session.topicToFocus || 'Core Subjects'}
                     </h3>
 
                     {/* Subject breakdown pills */}
@@ -287,37 +279,16 @@ export default function CoreSubjectsDashboard() {
       >
         <form onSubmit={onCreateSession} className="space-y-6">
 
-          {/* Role */}
-          <div>
-            <label className="mb-2 block text-[10px] font-bold uppercase tracking-widest text-neutral-400">
-              Role
-            </label>
-            <select
-              required
-              className="input-minimal"
-              value={form.role}
-              onChange={(e) => {
-                setForm((prev) => ({
-                  ...prev,
-                  role: e.target.value,
-                  topicToFocus: e.target.value, // default domain = role name
-                }))
-              }}
-            >
-              {roles.map((r) => (
-                <option key={r.role} value={r.role}>{r.role}</option>
-              ))}
-            </select>
-          </div>
-
           {/* Domain topic (5th subject) */}
           <div>
-            <label className="mb-2 block text-[10px] font-bold uppercase tracking-widest text-neutral-400">
-              Domain Subject <span className="text-neutral-600">(5th subject — beside OS, DBMS, CN, OOPs)</span>
+            <label htmlFor="core-domain" className="mb-2 block text-[10px] font-bold uppercase tracking-widest text-neutral-400">
+              Domain Subject
             </label>
             <input
+              id="core-domain"
               required
               type="text"
+              maxLength={255}
               className="input-minimal"
               value={form.topicToFocus}
               onChange={(e) => setForm((prev) => ({ ...prev, topicToFocus: e.target.value }))}

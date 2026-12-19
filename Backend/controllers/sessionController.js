@@ -27,22 +27,30 @@ exports.createSession = async (req , res ) => {
             questions = [],
         } = req.body;
 
-        if (!role || !(experince || experience) || !(topicToFocus || topicsToFocus)) {
+        const sessionType = ['preparation', 'test', 'core'].includes(type) ? type : 'preparation';
+        const isCore = sessionType === 'core';
+        const selectedTopics = topicsToFocus || topicToFocus;
+        const sessionTopics = isCore && typeof selectedTopics === 'string' ? selectedTopics.trim() : selectedTopics;
+
+        if (isCore && (typeof sessionTopics !== 'string' || !sessionTopics || sessionTopics.length > 255)) {
+            return res.status(400).json({ success: false, message: "A domain subject of up to 255 characters is required" });
+        }
+
+        if (!isCore && (!role || !(experince || experience) || !(topicToFocus || topicsToFocus))) {
             return res.status(400).json({
                 success: false,
                 message: "role, experince/experience and topicToFocus/topicsToFocus are required",
             });
         }
 
-        const sessionType   = ['preparation', 'test', 'core'].includes(type) ? type : 'preparation';
         const sessionFormat = ['descriptive', 'mcq'].includes(questionFormat) ? questionFormat : 'descriptive';
         const userId = req.user.id;
 
         const session = await Session.create ({
             userId,
-            role,
-            experience: experince || experience,
-            topicsToFocus: topicsToFocus || topicToFocus,
+            role: isCore ? 'Core Subjects' : role,
+            experience: isCore ? 'Core Subjects' : experince || experience,
+            topicsToFocus: sessionTopics,
             description,
             type: sessionType,
             questionFormat: sessionFormat,

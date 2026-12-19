@@ -158,7 +158,7 @@ export default function TestResult() {
     <AppShell title="Test Results" compactHeader>
 
       {/* ── Nav ── */}
-      <div className="mb-8 flex items-center justify-between">
+      <div className="mb-8 flex flex-wrap items-center justify-between gap-3">
         <button
           onClick={() => navigate(`/session/${attempt.sessionId}`)}
           className="flex items-center gap-2 text-[10px] font-bold uppercase tracking-widest text-neutral-400 transition hover:text-white"
@@ -207,7 +207,7 @@ export default function TestResult() {
             </div>
 
             {/* Right stats */}
-            <div className="flex gap-6 md:flex-col md:items-end md:gap-3">
+            <div className="flex flex-wrap gap-x-6 gap-y-3 md:flex-col md:items-end">
               {isMCQ ? (
                 // MCQ breakdown
                 <>
@@ -254,7 +254,7 @@ export default function TestResult() {
           </div>
 
           {/* Footer stats */}
-          <div className="mt-4 flex gap-6 text-[10px] font-bold uppercase tracking-widest text-neutral-500">
+          <div className="mt-4 flex flex-wrap gap-x-6 gap-y-2 text-[10px] font-bold uppercase tracking-widest text-neutral-500">
             <span>{answers.length} questions</span>
             {isMCQ ? (
               <span className="text-emerald-500">{correctCount} correct</span>
@@ -306,7 +306,7 @@ export default function TestResult() {
                 )}
 
                 <div className="min-w-0 flex-1">
-                  <div className="mb-1 flex items-center gap-2">
+                  <div className="mb-1 flex flex-wrap items-center gap-2">
                     <span className="text-[9px] font-bold uppercase tracking-widest text-neutral-500">Q{idx + 1}</span>
                     <span className={`rounded px-2 py-0.5 text-[9px] font-bold uppercase tracking-wider ${DIFFICULTY_BADGE[answer.difficulty] || DIFFICULTY_BADGE.medium}`}>
                       {answer.difficulty || 'medium'}
@@ -316,7 +316,7 @@ export default function TestResult() {
                       <span className="rounded border border-neutral-700 px-2 py-0.5 text-[9px] font-bold uppercase text-neutral-500">Skipped</span>
                     )}
                   </div>
-                  <p className="truncate text-[13px] font-bold uppercase leading-tight tracking-tight text-white">
+                  <p className="wrap-anywhere text-[13px] font-bold uppercase leading-tight tracking-tight text-white">
                     {answer.question}
                   </p>
                 </div>
@@ -337,7 +337,7 @@ export default function TestResult() {
                     transition={{ duration: 0.2 }}
                     className="overflow-hidden"
                   >
-                    <div className="space-y-6 border-t border-neutral-800 px-5 py-6">
+                    <div className="@container space-y-6 border-t border-neutral-800 px-5 py-6 wrap-anywhere">
 
                       {/* ── MCQ options with correct/wrong highlight ── */}
                       {isMCQ && (
@@ -368,9 +368,9 @@ export default function TestResult() {
                           )}
 
                           {(answer.strengths?.length > 0 || answer.improvements?.length > 0) && (
-                            <div className="grid gap-4 sm:grid-cols-2">
+                            <div className="grid grid-cols-1 gap-4 @2xl:grid-cols-2">
                               {answer.strengths?.length > 0 && (
-                                <div className="rounded-lg border border-emerald-800 bg-emerald-900/10 p-4">
+                                <div className="rounded-lg border border-emerald-800 bg-emerald-900/10 p-4 only:col-span-full">
                                   <p className="mb-3 text-[9px] font-bold uppercase tracking-widest text-emerald-400">Strengths</p>
                                   <ul className="space-y-2">
                                     {answer.strengths.map((s, i) => (
@@ -382,7 +382,7 @@ export default function TestResult() {
                                 </div>
                               )}
                               {answer.improvements?.length > 0 && (
-                                <div className="rounded-lg border border-yellow-800 bg-yellow-900/10 p-4">
+                                <div className="rounded-lg border border-yellow-800 bg-yellow-900/10 p-4 only:col-span-full">
                                   <p className="mb-3 text-[9px] font-bold uppercase tracking-widest text-yellow-400">Improvements</p>
                                   <ul className="space-y-2">
                                     {answer.improvements.map((s, i) => (
@@ -396,19 +396,19 @@ export default function TestResult() {
                             </div>
                           )}
 
-                          <div className="grid gap-4 sm:grid-cols-2">
-                            <div>
+                          <div className="grid grid-cols-1 gap-4 @2xl:grid-cols-2">
+                            <div className="flex flex-col">
                               <p className="mb-2 text-[9px] font-bold uppercase tracking-widest text-neutral-400">Your Answer</p>
-                              <div className="rounded-lg border border-neutral-800 bg-neutral-900 p-4">
-                                <p className="text-[12px] leading-relaxed text-neutral-300 whitespace-pre-wrap">
+                              <div className="flex-1 rounded-lg border border-neutral-800 bg-neutral-900 p-4">
+                                <p className="whitespace-pre-wrap text-[12px] leading-relaxed text-neutral-300">
                                   {answer.userAnswer || <span className="italic text-neutral-600">No answer provided</span>}
                                 </p>
                               </div>
                             </div>
-                            <div>
+                            <div className="flex flex-col">
                               <p className="mb-2 text-[9px] font-bold uppercase tracking-widest text-neutral-400">Ideal Answer</p>
-                              <div className="rounded-lg border border-neutral-800 bg-neutral-900 p-4">
-                                <p className="text-[12px] leading-relaxed text-neutral-300">{answer.idealAnswer || '—'}</p>
+                              <div className="flex-1 rounded-lg border border-neutral-800 bg-neutral-900 p-4">
+                                <p className="whitespace-pre-wrap text-[12px] leading-relaxed text-neutral-300">{answer.idealAnswer || '—'}</p>
                               </div>
                             </div>
                           </div>

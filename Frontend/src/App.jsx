@@ -1,5 +1,6 @@
 import { Route, Routes } from 'react-router-dom'
 import LandingPage from './pages/LandingPage'
+import TermsPage from './pages/TermsPage'
 import LoginPage from './pages/Auth/Login'
 import SignupPage from './pages/Auth/Signup'
 import PasswordRecovery from './pages/Auth/PasswordRecovery'
@@ -16,6 +17,7 @@ function App() {
   return (
     <Routes>
       <Route path="/" element={<LandingPage />} />
+      <Route path="/terms" element={<TermsPage />} />
       <Route path="/login" element={<LoginPage />} />
       <Route path="/signup" element={<SignupPage />} />
       <Route path="/forgot-password" element={<PasswordRecovery key="forgot" />} />

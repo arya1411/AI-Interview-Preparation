@@ -1,0 +1,64 @@
+.heroMosaic {
+  position: absolute;
+  inset: 0;
+}
+
+.sectionTitle {
+  font-size: clamp(2.25rem, 4.5vw, 3.75rem);
+  font-weight: 700;
+  letter-spacing: -0.052em;
+  line-height: 1.05;
+  text-wrap: balance;
+}
+
+.footerLinks {
+  display: grid;
+  justify-items: start;
+  gap: 0.65rem;
+  margin-top: 0.95rem;
+  color: var(--color-neutral-400);
+}
+
+.footerLinks a:hover,
+.footerLinks a:focus-visible {
+  color: white;
+}
+
+.footerWordmark {
+  height: 0.78em;
+  overflow: hidden;
+  margin-top: 0.1em;
+  padding-inline-end: 0.075em;
+  color: #202020;
+  font-size: clamp(3rem, 25vw, 22rem);
+  font-weight: 800;
+  line-height: 0.94;
+  letter-spacing: -0.075em;
+  text-align: center;
+  user-select: none;
+}
+
+.footerWordmark span {
+  display: block;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .heroHeadline {
+    translate: 0 calc(var(--landing-scroll, 0) * clamp(14px, 3vw, 40px));
+  }
+
+  .heroMosaic {
+    inset-block-start: -108px;
+    translate: 0 calc(var(--landing-scroll, 0) * 108px);
+  }
+
+  .footerWordmark span {
+    translate: 0 calc((1 - var(--landing-scroll, 1)) * 0.28em);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :global(html):has(.landing) {
+    scroll-behavior: auto;
+  }
+}

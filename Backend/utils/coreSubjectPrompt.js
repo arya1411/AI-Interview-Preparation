@@ -1,7 +1,10 @@
 const { questionDifficultyCounts } = require("./prompts");
 
-const coreSubjectsPrompt = (role, topicToFocus, numberOfQuestions) => {
+const coreSubjectsPrompt = (topicToFocus, numberOfQuestions, previousQuestions = []) => {
     const { easy, medium, hard } = questionDifficultyCounts(numberOfQuestions);
+    const previous = previousQuestions.length
+        ? `Previously asked questions to avoid repeating or paraphrasing: ${JSON.stringify(previousQuestions)}`
+        : "";
     
     // Calculate subject distribution
     const questionsPerSubject = Math.floor(numberOfQuestions / 5);
@@ -9,26 +12,25 @@ const coreSubjectsPrompt = (role, topicToFocus, numberOfQuestions) => {
     
     return `You are an expert technical interviewer conducting a Core Subjects / CS Fundamentals round.
 
-The candidate is interviewing for a ${role} role.
-
 You must generate exactly ${numberOfQuestions} questions covering CORE COMPUTER SCIENCE FUNDAMENTALS, split across these 5 subjects:
 1. Operating Systems (OS) - ${questionsPerSubject + (remainder > 0 ? 1 : 0)} questions
 2. Database Management Systems (DBMS) - ${questionsPerSubject + (remainder > 1 ? 1 : 0)} questions
 3. Computer Networks (CN) - ${questionsPerSubject + (remainder > 2 ? 1 : 0)} questions
 4. Object-Oriented Programming (OOPs) - ${questionsPerSubject + (remainder > 3 ? 1 : 0)} questions
-5. ${topicToFocus} Fundamentals - ${questionsPerSubject + (remainder > 4 ? 1 : 0)} questions (domain-specific core concepts relevant to ${role})
+5. ${JSON.stringify(topicToFocus)} Fundamentals - ${questionsPerSubject + (remainder > 4 ? 1 : 0)} questions about concepts specific to the chosen domain
 
 Difficulty counts:
 - ${easy} easy questions about basic behavior or a concrete comparison
 - ${medium} medium questions about a prediction, diagnosis, or practical decision
 - ${hard} hard questions about a realistic trade-off or failure mode
+${previous}
 
 Rules:
 1. Return ONLY a valid JSON array. No surrounding prose or Markdown fences.
 2. The response must be parseable with JSON.parse().
 3. Every item must have EXACTLY this shape with NO extra keys:
    { "question": "...", "answer": "...", "subject": "...", "difficulty": "..." }
-4. "subject" must be EXACTLY one of: "OS", "DBMS", "CN", "OOPs", "${topicToFocus}"
+4. "subject" must be EXACTLY one of: "OS", "DBMS", "CN", "OOPs", ${JSON.stringify(topicToFocus)}
 5. "difficulty" must be EXACTLY one of: "easy", "medium", "hard" (lowercase only)
 6. Test fundamentals through concrete situations. Name the implementation if its behavior matters. State the assumptions, ask one clear question in prose, and avoid repeated concepts or generic trivia.
 7. Aim for 65–105 words, usually 4–6 sentences. Give the direct answer, explain the mechanism, and connect it to the expected behavior or trade-off in the question.

@@ -56,6 +56,8 @@ const SessionDetail = () => {
   const [copiedBlockId, setCopiedBlockId] = useState(null)
   const [noteDialog, setNoteDialog] = useState({ open: false, questionId: null, text: '' })
   const [difficultyFilter, setDifficultyFilter] = useState('all')
+  const isCoreSession = session?.type === 'core'
+  const sessionTitle = isCoreSession ? 'Core Subjects' : session?.role
 
   const fetchSession = useCallback(async () => {
     try {
@@ -129,14 +131,16 @@ const SessionDetail = () => {
     // Title
     doc.setFontSize(20)
     doc.setFont('helvetica', 'bold')
-    doc.text(session.role.toUpperCase(), margin, yPosition)
+    doc.text(sessionTitle.toUpperCase(), margin, yPosition)
     yPosition += 15
 
     // Session info
     doc.setFontSize(10)
     doc.setFont('helvetica', 'normal')
-    doc.text(`Experience: ${session.experince || session.experience} years`, margin, yPosition)
-    yPosition += 7
+    if (!isCoreSession) {
+      doc.text(`Experience: ${session.experince || session.experience} years`, margin, yPosition)
+      yPosition += 7
+    }
     doc.text(`Topics: ${session.topicsToFocus || session.topicToFocus}`, margin, yPosition)
     yPosition += 7
     doc.text(`Total Questions: ${session.questions?.length || 0}`, margin, yPosition)
@@ -181,7 +185,7 @@ const SessionDetail = () => {
     })
 
     // Save
-    const fileName = `${session.role.replace(/\s+/g, '_')}_session_${id?.slice(-6)}.pdf`
+    const fileName = `${sessionTitle.replace(/\s+/g, '_')}_session_${id?.slice(-6)}.pdf`
     doc.save(fileName)
     notifySuccess('PDF exported successfully')
   }
@@ -210,14 +214,18 @@ const SessionDetail = () => {
     if (!session) return
     setGeneratingMore(true)
     try {
-      const { data: aiData } = await axiosInstance.post(API_PATH.AI.GENERATE_QUESTIONS, {
-        role: session.role,
-        experience: session.experince || session.experience || 0,
+      const endpoint = isCoreSession ? API_PATH.AI.GENERATE_CORE_SUBJECTS : API_PATH.AI.GENERATE_QUESTIONS
+      const { data: aiData } = await axiosInstance.post(endpoint, {
+        ...(!isCoreSession && {
+          role: session.role,
+          experience: session.experince || session.experience || 0,
+        }),
         topicToFocus: session.topicsToFocus || session.topicToFocus || '',
         numberOfQuestions: 10,
         previousQuestions: session.questions.slice(-30).map((question) => question.question),
       })
-      const generated = normalizeQuestions(parseQuestionsResponse(aiData))
+      const questions = parseQuestionsResponse(aiData)
+      const generated = isCoreSession ? questions : normalizeQuestions(questions)
       await axiosInstance.post(API_PATH.QUESTION.ADD_TO_SESSION, {
         sessionId: id,
         questions: generated,
@@ -292,10 +300,14 @@ const SessionDetail = () => {
       <div className="mb-10 rounded-2xl border border-neutral-800 bg-neutral-950/70 p-3">
         <div className="flex flex-col items-start gap-6 rounded-xl border border-neutral-800 bg-neutral-950 px-6 py-7 md:flex-row md:items-stretch md:justify-between">
           <div>
-            <p className="text-[10px] font-bold tracking-[0.2em] text-neutral-400 uppercase">OPERATIONAL_ROLE</p>
-            <h2 className="mt-2 text-4xl font-extrabold tracking-tight text-white uppercase">{session?.role || '...'}</h2>
+            {!isCoreSession && (
+              <p className="text-[10px] font-bold tracking-[0.2em] text-neutral-400 uppercase">OPERATIONAL_ROLE</p>
+            )}
+            <h2 className="mt-2 text-4xl font-extrabold tracking-tight text-white uppercase">{sessionTitle || '...'}</h2>
           </div>
-          <div className="grid w-full gap-3 md:w-auto md:grid-cols-[minmax(260px,1fr)_minmax(130px,0.4fr)_minmax(130px,0.4fr)]">
+          <div className={`grid w-full gap-3 md:w-auto ${isCoreSession
+            ? 'md:grid-cols-[minmax(260px,1fr)_minmax(130px,0.4fr)]'
+            : 'md:grid-cols-[minmax(260px,1fr)_minmax(130px,0.4fr)_minmax(130px,0.4fr)]'}`}>
             <div className="rounded-lg border border-neutral-800 bg-neutral-950 px-5 py-3">
               <p className="text-[9px] font-bold tracking-widest text-neutral-400 uppercase">Focus</p>
               <div className="mt-2 flex flex-wrap gap-2">
@@ -304,10 +316,12 @@ const SessionDetail = () => {
                 ))}
               </div>
             </div>
-            <div className="rounded-lg border border-neutral-800 bg-neutral-950 px-5 py-3">
-              <p className="text-[9px] font-bold tracking-widest text-neutral-400 uppercase">Exp</p>
-              <p className="mt-1 text-xl font-extrabold text-white uppercase">{experience}</p>
-            </div>
+            {!isCoreSession && (
+              <div className="rounded-lg border border-neutral-800 bg-neutral-950 px-5 py-3">
+                <p className="text-[9px] font-bold tracking-widest text-neutral-400 uppercase">Exp</p>
+                <p className="mt-1 text-xl font-extrabold text-white uppercase">{experience}</p>
+              </div>
+            )}
             <div className="rounded-lg border border-neutral-800 bg-neutral-950 px-5 py-3">
               <p className="text-[9px] font-bold tracking-widest text-neutral-400 uppercase">Units</p>
               <p className="mt-1 text-xl font-extrabold text-white uppercase">{questionCount} Q&A</p>

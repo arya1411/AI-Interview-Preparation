@@ -5,6 +5,7 @@ import { FiSquare, FiArrowRight } from 'react-icons/fi'
 import { authClient } from '../../utils/authClient'
 import { useUser } from '../../context/useUser'
 import { notifyError, notifySuccess } from '../../utils/toast'
+import AuthMosaic from './AuthMosaic'
 import GoogleSignIn from './GoogleSignIn'
 
 const validateEmail = (email) => {
@@ -21,6 +22,7 @@ const LoginPage = () => {
   const [cooldown, setCooldown] = useState(null)
   const [secondsLeft, setSecondsLeft] = useState(0)
   const email = form.email.trim().toLowerCase()
+  const invalidEmail = Boolean(form.email) && !validateEmail(form.email)
   const waiting = cooldown?.email === email && secondsLeft > 0
 
   useEffect(() => {
@@ -80,78 +82,55 @@ const LoginPage = () => {
 
 
   return (
-    <main className="claude-home flex min-h-screen bg-white text-black dark:bg-neutral-950 dark:text-white">
-
-      <div className="hidden w-1/2 flex-col justify-between border-r border-neutral-200 p-12 dark:border-neutral-800 lg:flex">
-        <Link to="/" className="flex w-fit items-center gap-3">
-          <FiSquare size={24} strokeWidth={2.5} />
-          <span className="text-sm font-bold tracking-[0.3em] uppercase">PrepAI</span>
-        </Link>
-
-        <div>
-          <h2 className="text-4xl font-extrabold uppercase leading-tight tracking-tight">
-            SYSTEM
-            <br />
-            ACCESS.
-          </h2>
-          <p className="mt-6 max-w-sm text-[11px] font-bold uppercase tracking-widest text-neutral-400">
-            Secure entry to the interview preparation workspace. Performance tracking and session management enabled.
-          </p>
-        </div>
-
-        <div className="text-[10px] font-bold tracking-widest uppercase text-neutral-300 dark:text-neutral-700">
-          Vers. 2026.4.9 // AUTH_REQUIRED
-        </div>
-      </div>
-
-      {/* ── Right side (Form) ── */}
-      <div className="flex w-full items-center justify-center p-8 lg:w-1/2">
+    <main className="claude-home flex min-h-dvh bg-white text-black dark:bg-neutral-950 dark:text-white">
+      <div className="flex w-full items-center justify-center px-6 py-10 sm:px-8 lg:w-1/2">
         <Motion.div
           initial={{ opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
           className="w-full max-w-xs"
         >
-          <Link to="/" className="mb-12 inline-flex lg:hidden">
-            <FiSquare size={24} strokeWidth={2.5} />
+          <Link to="/" className="mb-8 inline-flex items-center gap-3">
+            <FiSquare size={24} strokeWidth={2.5} aria-hidden="true" />
+            <span className="text-sm font-bold uppercase tracking-[0.3em]">PrepAI</span>
           </Link>
 
           <h1 className="text-xs font-bold uppercase tracking-[0.2em]">Sign In</h1>
-          <p className="mt-2 text-[10px] font-bold uppercase tracking-wider text-neutral-500 dark:text-neutral-400">
-            Enter credentials to commence session.
-          </p>
           {searchParams.has('error') && (
             <p role="alert" className="mt-4 text-sm text-neutral-600 dark:text-neutral-300">
               Google sign-in failed. If you already have an account, sign in with email and link Google in Profile Settings.
             </p>
           )}
 
-          <form onSubmit={onSubmit} className="space-y-6">
+          <form onSubmit={onSubmit} className="mt-6 space-y-6">
             <div>
-              <label className="mb-2 block text-[10px] font-bold uppercase tracking-widest text-neutral-500 dark:text-neutral-400">
-                Identification (Email)
+              <label htmlFor="login-email" className="mb-2 block text-[10px] font-bold uppercase tracking-widest text-neutral-500 dark:text-neutral-400">
+                Email
               </label>
               <input
+                id="login-email"
                 className="input-minimal"
-                placeholder="USERID@PREP.AI"
+                placeholder="you@example.com"
                 type="email"
                 name="email"
                 autoComplete="email"
+                aria-invalid={invalidEmail || undefined}
+                aria-describedby={invalidEmail ? 'login-email-error' : undefined}
                 value={form.email}
                 onChange={onChange}
                 required
               />
-              {form.email && !validateEmail(form.email) && (
-                <p className="mt-1 text-[9px] text-red-400">Please enter a valid email address</p>
+              {invalidEmail && (
+                <p id="login-email-error" className="mt-1 text-[9px] text-red-400">Please enter a valid email address</p>
               )}
             </div>
 
             <div>
-              <label className="mb-2 block text-[10px] font-bold uppercase tracking-widest text-neutral-500 dark:text-neutral-400">
-                Security Key (Password)
+              <label htmlFor="login-password" className="mb-2 block text-[10px] font-bold uppercase tracking-widest text-neutral-500 dark:text-neutral-400">
+                Password
               </label>
               <input
+                id="login-password"
                 className="input-minimal"
-                placeholder="••••••••"
                 type="password"
                 name="password"
                 autoComplete="current-password"
@@ -183,6 +162,7 @@ const LoginPage = () => {
           </p>
         </Motion.div>
       </div>
+      <AuthMosaic />
     </main>
   )
 }

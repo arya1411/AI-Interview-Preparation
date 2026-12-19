@@ -7,6 +7,7 @@ import { useUser } from '../../context/useUser'
 import { getErrorMessage } from '../../utils/helper'
 import { notifyError, notifySuccess } from '../../utils/toast'
 import uploadImage from '../../utils/uploadimage'
+import AuthMosaic from './AuthMosaic'
 import GoogleSignIn from './GoogleSignIn'
 
 // Validation helpers
@@ -52,6 +53,7 @@ const SignupPage = () => {
   })
   const [passwordErrors, setPasswordErrors] = useState([])
   const [passwordStrength, setPasswordStrength] = useState(0)
+  const invalidEmail = Boolean(form.email) && !validateEmail(form.email)
 
   const onChange = (e) => {
     const { name, value } = e.target
@@ -128,57 +130,32 @@ const SignupPage = () => {
 
 
   return (
-    <main className="claude-home flex min-h-screen bg-white text-black dark:bg-neutral-950 dark:text-white">
-      {/* ── Left side (Branding) ── */}
-      <div className="hidden w-1/2 flex-col justify-between border-r border-neutral-200 p-12 dark:border-neutral-800 lg:flex">
-        <Link to="/" className="flex w-fit items-center gap-3">
-          <FiSquare size={24} strokeWidth={2.5} />
-          <span className="text-sm font-bold tracking-[0.3em] uppercase">PrepAI</span>
-        </Link>
-
-        <div>
-          <h2 className="text-4xl font-extrabold uppercase leading-tight tracking-tight">
-            INITIATE
-            <br />
-            PROTOCOL.
-          </h2>
-          <p className="mt-6 max-w-sm text-[11px] font-bold uppercase tracking-widest text-neutral-400">
-            Create a specialized preparation identity. Gain access to role-specific AI insights and session tracking.
-          </p>
-        </div>
-
-        <div className="text-[10px] font-bold tracking-widest uppercase text-neutral-300 dark:text-neutral-700">
-          Vers. 2026.4.9 // REGISTRATION_OPEN
-        </div>
-      </div>
-
-      {/* ── Right side (Form) ── */}
-      <div className="flex w-full items-center justify-center p-8 lg:w-1/2">
+    <main className="claude-home flex min-h-dvh bg-white text-black dark:bg-neutral-950 dark:text-white">
+      <AuthMosaic />
+      <div className="flex w-full items-center justify-center px-6 py-10 sm:px-8 lg:w-1/2">
         <Motion.div
           initial={{ opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
           className="w-full max-w-xs"
         >
-          <Link to="/" className="mb-12 inline-flex lg:hidden">
-            <FiSquare size={24} strokeWidth={2.5} />
+          <Link to="/" className="mb-8 inline-flex items-center gap-3">
+            <FiSquare size={24} strokeWidth={2.5} aria-hidden="true" />
+            <span className="text-sm font-bold uppercase tracking-[0.3em]">PrepAI</span>
           </Link>
 
           <h1 className="text-xs font-bold uppercase tracking-[0.2em]">Create Account</h1>
-          <p className="mt-2 text-[10px] font-bold uppercase tracking-wider text-neutral-500 dark:text-neutral-400">
-            Register for the intelligent workspace.
-          </p>
 
-
-          <form onSubmit={onSubmit} className="space-y-5">
+          <form onSubmit={onSubmit} className="mt-6 space-y-5">
             <div>
-              <label className="mb-2 block text-[10px] font-bold uppercase tracking-widest text-neutral-500 dark:text-neutral-400">
-                User Name
+              <label htmlFor="signup-name" className="mb-2 block text-[10px] font-bold uppercase tracking-widest text-neutral-500 dark:text-neutral-400">
+                Full name
               </label>
               <input
+                id="signup-name"
                 className="input-minimal"
-                placeholder="FULL NAME"
                 type="text"
                 name="name"
+                autoComplete="name"
                 value={form.name}
                 onChange={onChange}
                 required
@@ -186,71 +163,79 @@ const SignupPage = () => {
             </div>
 
             <div>
-              <label className="mb-2 block text-[10px] font-bold uppercase tracking-widest text-neutral-500 dark:text-neutral-400">
-                Email Address
+              <label htmlFor="signup-email" className="mb-2 block text-[10px] font-bold uppercase tracking-widest text-neutral-500 dark:text-neutral-400">
+                Email
               </label>
               <input
+                id="signup-email"
                 className="input-minimal"
-                placeholder="IDENTITY@PREP.AI"
+                placeholder="you@example.com"
                 type="email"
                 name="email"
+                autoComplete="email"
+                aria-invalid={invalidEmail || undefined}
+                aria-describedby={invalidEmail ? 'signup-email-error' : undefined}
                 value={form.email}
                 onChange={onChange}
                 required
               />
-              {form.email && !validateEmail(form.email) && (
-                <p className="mt-1 text-[9px] text-red-400">Please enter a valid email address</p>
+              {invalidEmail && (
+                <p id="signup-email-error" className="mt-1 text-[9px] text-red-400">Please enter a valid email address</p>
               )}
             </div>
 
             <div>
-              <label className="mb-2 block text-[10px] font-bold uppercase tracking-widest text-neutral-500 dark:text-neutral-400">
-                Security Key
+              <label htmlFor="signup-password" className="mb-2 block text-[10px] font-bold uppercase tracking-widest text-neutral-500 dark:text-neutral-400">
+                Password
               </label>
               <input
+                id="signup-password"
                 className="input-minimal"
-                placeholder="••••••••"
                 type="password"
                 name="password"
+                autoComplete="new-password"
+                aria-describedby="signup-password-feedback"
                 value={form.password}
                 onChange={onChange}
                 required
               />
-              {form.password && (
-                <div className="mt-2">
-                  <div className="h-1 w-full overflow-hidden rounded-full bg-neutral-200 dark:bg-neutral-800">
-                    <div
-                      className={`h-full transition-all duration-300 ${
-                        passwordStrength < 0.33
-                          ? 'bg-red-500'
-                          : passwordStrength < 0.66
-                          ? 'bg-yellow-500'
-                          : 'bg-green-500'
-                      }`}
-                      style={{ width: `${passwordStrength * 100}%` }}
-                    />
+              <div id="signup-password-feedback" aria-live="polite">
+                {form.password && (
+                  <div className="mt-2">
+                    <div aria-hidden="true" className="h-1 w-full overflow-hidden rounded-full bg-neutral-200 dark:bg-neutral-800">
+                      <div
+                        className={`h-full transition-all duration-300 ${
+                          passwordStrength < 0.33
+                            ? 'bg-red-500'
+                            : passwordStrength < 0.66
+                            ? 'bg-yellow-500'
+                            : 'bg-green-500'
+                        }`}
+                        style={{ width: `${passwordStrength * 100}%` }}
+                      />
+                    </div>
+                    {passwordErrors.length > 0 && (
+                      <p className="mt-2 text-[9px] text-neutral-500 dark:text-neutral-400">
+                        Missing: {passwordErrors.join(', ')}
+                      </p>
+                    )}
+                    {passwordStrength === 1 && (
+                      <p className="mt-2 text-[9px] text-green-400">Strong password</p>
+                    )}
                   </div>
-                  {passwordErrors.length > 0 && (
-                    <p className="mt-2 text-[9px] text-neutral-500 dark:text-neutral-400">
-                      Missing: {passwordErrors.join(', ')}
-                    </p>
-                  )}
-                  {passwordStrength === 1 && (
-                    <p className="mt-2 text-[9px] text-green-400">Strong password</p>
-                  )}
-                </div>
-              )}
+                )}
+              </div>
             </div>
 
-            <div>
-              <label className="mb-2 block text-[10px] font-bold uppercase tracking-widest text-neutral-500 dark:text-neutral-400">
-                Avatar <span className="font-medium lowercase tracking-normal opacity-50">(optional)</span>
-              </label>
-              <label className="flex cursor-pointer items-center justify-center border border-dashed border-neutral-300 py-3 text-[10px] font-bold uppercase tracking-widest text-neutral-500 transition hover:border-black hover:text-black dark:border-neutral-700 dark:text-neutral-400 dark:hover:border-white dark:hover:text-white">
-                {form.profileImageUrl ? 'Identity Attached' : 'Select Image File'}
-                <input className="hidden" type="file" accept="image/*" onChange={onPickImage} />
-              </label>
-            </div>
+            <label className="block cursor-pointer">
+              <span className="mb-2 block text-[10px] font-bold uppercase tracking-widest text-neutral-500 dark:text-neutral-400">
+                Avatar <span className="font-medium lowercase tracking-normal">(optional)</span>
+              </span>
+              <input className="peer sr-only" type="file" accept="image/*" onChange={onPickImage} />
+              <span className="flex items-center justify-center border border-dashed border-neutral-300 py-3 text-[10px] font-bold uppercase tracking-widest text-neutral-500 transition hover:border-black hover:text-black peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 dark:border-neutral-700 dark:text-neutral-400 dark:hover:border-white dark:hover:text-white">
+                {form.profileImageUrl ? 'Change image' : 'Choose image'}
+              </span>
+            </label>
 
             <button
               disabled={busy}

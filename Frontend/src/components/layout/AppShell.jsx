@@ -130,7 +130,7 @@ const AppShell = ({ children, title, subtitle, compactHeader = false }) => {
       </AnimatePresence>
 
       {/* ── Main content ── */}
-      <div className="flex flex-1 flex-col lg:pl-64">
+      <div className="flex min-w-0 flex-1 flex-col lg:pl-64">
         {/* Top bar */}
         <header className="sticky top-0 z-20 border-b border-neutral-800 bg-neutral-950 px-6 py-4 lg:px-10">
           <div className="flex items-center justify-between">
