@@ -5,16 +5,15 @@ import bcrypt from 'bcrypt';
 import nodemailer from 'nodemailer';
 import pg from 'pg';
 import databaseConfig from './database.js';
+import origins from './origins.js';
 
-const { BETTER_AUTH_SECRET, BETTER_AUTH_URL, CLIENT_URL, GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET,
+const { BETTER_AUTH_SECRET, GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET,
     SMTP_URL, AUTH_EMAIL_FROM } = process.env;
 
 if (!BETTER_AUTH_SECRET || BETTER_AUTH_SECRET.length < 32) {
     throw new Error('Set BETTER_AUTH_SECRET to a random value of at least 32 characters.');
 }
 
-const baseURL = BETTER_AUTH_URL || `http://localhost:${process.env.PORT || 8000}`;
-const clientURL = CLIENT_URL || 'http://localhost:5173';
 const mail = SMTP_URL && AUTH_EMAIL_FROM ? nodemailer.createTransport(SMTP_URL) : null;
 
 export const authPool = new pg.Pool({
@@ -24,9 +23,9 @@ export const authPool = new pg.Pool({
 
 export const auth = betterAuth({
     database: authPool,
-    baseURL,
+    baseURL: origins.authBaseURL,
     secret: BETTER_AUTH_SECRET,
-    trustedOrigins: [new URL(clientURL).origin],
+    trustedOrigins: [origins.clientOrigin],
     telemetry: { enabled: false },
     user: { modelName: 'auth_users' },
     session: { modelName: 'auth_sessions' },

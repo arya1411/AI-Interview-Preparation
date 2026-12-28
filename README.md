@@ -239,7 +239,7 @@ Copy `Backend/.env.example` to `Backend/.env` and set the PostgreSQL connection 
 
 Local Vite development defaults to `http://localhost:8000`. Set `VITE_API_URL` in `Frontend/.env` if your backend uses a different port.
 
-For Vercel, leave `VITE_API_URL` unset. Set `BETTER_AUTH_URL` and `CLIENT_URL` to your public frontend origin. The same-origin rewrite in `Frontend/vercel.json` routes `/api` to the Render backend. Update the destination for your own backend and register `https://your-frontend-domain/api/auth/callback/google` with Google. Set `TRUST_PROXY_HOPS` to the number of trusted hops only when your deployment controls the proxy chain.
+Production uses the Vercel origin for browser API calls, auth cookies, and Google callbacks. See the deployment settings below.
 
 ### 4️⃣ Run Backend
 
@@ -279,24 +279,15 @@ Open `http://localhost:5173/login` for local sign-in testing. If port 5173 is bu
 
 ## 🌐 Deployment
 
-### Docker Compose on Oracle Cloud
+### Render API and Vercel frontend
 
-Run the frontend and API in Docker on a single OCI VM. Caddy serves the frontend, proxies API requests, and manages HTTPS for the production hostname. The Compose and Caddy configuration is maintained locally by the operator.
+| Service | Production configuration |
+| --- | --- |
+| Render | Use the `Backend` root, build with `npm ci`, and start with `npm start`. Set both `CLIENT_URL` and `BETTER_AUTH_URL` to `https://ai-interview-preparation-pied.vercel.app`. |
+| Vercel | Use the `Frontend` root with the Vite preset. Leave `VITE_API_URL` unset. The tracked rewrite forwards `/api/*` to `https://ai-interview-preparation-uw13.onrender.com/api/*`. |
+| Google OAuth | Register `https://ai-interview-preparation-pied.vercel.app/api/auth/callback/google` as the production redirect URI. |
 
-### Legacy Render and Vercel deployment
-
-#### Backend (Render)
-- Platform: [Render.com](https://render.com)
-- Build Command: `npm install`
-- Start Command: `npm start`
-- Set all environment variables in Render dashboard
-
-#### Frontend (Vercel)
-- Platform: [Vercel](https://vercel.com)
-- Framework: Vite
-- Build Command: `npm run build`
-- Output Directory: `dist`
-- Set `VITE_API_URL` to your backend URL
+Render needs the PostgreSQL connection settings, a stable `BETTER_AUTH_SECRET`, and the credentials for enabled integrations. After deploying, verify that Render's `/ready` returns HTTP 200 and that the Vercel site's `/api/auth/get-session` returns JSON. Then sign in and reload the page to confirm the session persists.
 
 ## 🔐 Security Best Practices
 

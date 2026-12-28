@@ -27,14 +27,11 @@ if (process.env.TRUST_PROXY_HOPS) {
 }
 
 
-const allowedOrigins = [
-    // Production frontend — read from env
-    new URL(process.env.CLIENT_URL || 'http://localhost:5173').origin,
-];
+const { clientOrigin } = require('./config/origins');
 
 const corsOptions = {
     origin: (origin, callback) => {
-        if (!origin || allowedOrigins.includes(origin)) {
+        if (!origin || origin === clientOrigin) {
             callback(null, true);
             return;
         }
