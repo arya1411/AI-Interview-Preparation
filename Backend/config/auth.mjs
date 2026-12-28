@@ -25,7 +25,7 @@ export const auth = betterAuth({
     database: authPool,
     baseURL: origins.authBaseURL,
     secret: BETTER_AUTH_SECRET,
-    trustedOrigins: [origins.clientOrigin],
+    trustedOrigins: origins.trustedOrigins,
     telemetry: { enabled: false },
     user: { modelName: 'auth_users' },
     session: { modelName: 'auth_sessions' },

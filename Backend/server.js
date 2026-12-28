@@ -27,11 +27,11 @@ if (process.env.TRUST_PROXY_HOPS) {
 }
 
 
-const { clientOrigin } = require('./config/origins');
+const { trustedOrigins } = require('./config/origins');
 
 const corsOptions = {
     origin: (origin, callback) => {
-        if (!origin || origin === clientOrigin) {
+        if (!origin || trustedOrigins.includes(origin)) {
             callback(null, true);
             return;
         }
