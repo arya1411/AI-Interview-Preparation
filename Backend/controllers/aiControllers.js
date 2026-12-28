@@ -280,21 +280,20 @@ const generateMCQQuestions = async (req, res) => {
 
 const generateCoreSubjects = async (req, res) => {
     try {
-        const { topicToFocus, numberOfQuestions, previousQuestions } = req.body || {};
-        const domain = typeof topicToFocus === 'string' ? topicToFocus.trim() : '';
+        const { topicToFocus = '', numberOfQuestions, previousQuestions } = req.body || {};
         const count = typeof numberOfQuestions === 'number' || typeof numberOfQuestions === 'string'
             ? Number(numberOfQuestions) : NaN;
 
-        if (!domain || domain.length > 255 || !Number.isSafeInteger(count) || count < 1) {
+        if (typeof topicToFocus !== 'string' || topicToFocus.trim().length > 255 || !Number.isSafeInteger(count) || count < 1) {
             return res.status(400).json({
-                message: "A domain subject of up to 255 characters and a positive question count are required",
+                message: "A positive question count is required and an optional domain subject can have up to 255 characters",
             });
         }
 
         const askedQuestions = Array.isArray(previousQuestions)
             ? previousQuestions.filter((question) => typeof question === 'string' && question.trim()).slice(-30)
             : [];
-        const prompt = coreSubjectsPrompt(domain, count, askedQuestions);
+        const prompt = coreSubjectsPrompt(topicToFocus.trim(), count, askedQuestions);
         console.log('[Core Subjects] Prompt generated, length:', prompt.length);
 
         const completion = await completeQuestionBatch(prompt);

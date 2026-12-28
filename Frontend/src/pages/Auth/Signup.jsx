@@ -1,12 +1,12 @@
 import { useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link } from 'react-router-dom'
 import { motion as Motion } from 'framer-motion'
 import { FiSquare, FiArrowRight } from 'react-icons/fi'
 import { authClient } from '../../utils/authClient'
 import { useUser } from '../../context/useUser'
 import { getErrorMessage } from '../../utils/helper'
 import { notifyError, notifySuccess } from '../../utils/toast'
-import uploadImage from '../../utils/uploadimage'
+import uploadImage, { profileUploadsEnabled } from '../../utils/uploadimage'
 import AuthMosaic from './AuthMosaic'
 import GoogleSignIn from './GoogleSignIn'
 
@@ -42,7 +42,6 @@ const getPasswordStrength = (password) => {
 }
 
 const SignupPage = () => {
-  const navigate = useNavigate()
   const { refreshUser } = useUser()
   const [busy, setBusy] = useState(false)
   const [form, setForm] = useState({
@@ -120,7 +119,6 @@ const SignupPage = () => {
       }
       await refreshUser()
       notifySuccess('Account created')
-      navigate('/dashboard')
     } catch (error) {
       notifyError(getErrorMessage(error, 'Signup failed'))
     } finally {
@@ -227,15 +225,17 @@ const SignupPage = () => {
               </div>
             </div>
 
-            <label className="block cursor-pointer">
-              <span className="mb-2 block text-[10px] font-bold uppercase tracking-widest text-neutral-500 dark:text-neutral-400">
-                Avatar <span className="font-medium lowercase tracking-normal">(optional)</span>
-              </span>
-              <input className="peer sr-only" type="file" accept="image/*" onChange={onPickImage} />
-              <span className="flex items-center justify-center border border-dashed border-neutral-300 py-3 text-[10px] font-bold uppercase tracking-widest text-neutral-500 transition hover:border-black hover:text-black peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 dark:border-neutral-700 dark:text-neutral-400 dark:hover:border-white dark:hover:text-white">
-                {form.profileImageUrl ? 'Change image' : 'Choose image'}
-              </span>
-            </label>
+            {profileUploadsEnabled && (
+              <label className="block cursor-pointer">
+                <span className="mb-2 block text-[10px] font-bold uppercase tracking-widest text-neutral-500 dark:text-neutral-400">
+                  Avatar <span className="font-medium lowercase tracking-normal">(optional)</span>
+                </span>
+                <input className="peer sr-only" type="file" accept="image/*" onChange={onPickImage} />
+                <span className="flex items-center justify-center border border-dashed border-neutral-300 py-3 text-[10px] font-bold uppercase tracking-widest text-neutral-500 transition hover:border-black hover:text-black peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 dark:border-neutral-700 dark:text-neutral-400 dark:hover:border-white dark:hover:text-white">
+                  {form.profileImageUrl ? 'Change image' : 'Choose image'}
+                </span>
+              </label>
+            )}
 
             <button
               disabled={busy}

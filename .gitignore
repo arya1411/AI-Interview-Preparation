@@ -26,3 +26,11 @@ backend/dist
 .DS_Store
 
 /.codex/
+
+# Local container build and deployment files
+/compose.yaml
+/compose.smoke.yaml
+/.github/workflows/containers.yml
+/Backend/.dockerignore
+/Frontend/.dockerignore
+/Frontend/Caddyfile

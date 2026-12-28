@@ -88,6 +88,7 @@ export default function TestDashboard() {
     e.preventDefault()
     setBusy(true)
     try {
+      await axiosInstance.get(API_PATH.SESSION.CHECK_CAPACITY)
       const isMCQ = form.questionFormat === 'mcq'
 
       // Pick the right AI endpoint based on format

@@ -1,7 +1,49 @@
+const { Op } = require('sequelize');
 const Session = require('../models/Session');
 const Question = require('../models/Question');
 const TestAttempt = require('../models/TestAttempt');
 const TestAnswer = require('../models/TestAnswer');
+
+exports.getActivity = async (req, res) => {
+    try {
+        const userId = req.user.id;
+        const now = new Date();
+        const today = new Date(now);
+        today.setUTCHours(0, 0, 0, 0);
+        const start = new Date(today);
+        start.setUTCDate(start.getUTCDate() - 29);
+        const dateRange = { [Op.between]: [start, now] };
+
+        const [sessions, tests] = await Promise.all([
+            Session.findAll({
+                where: { userId, createdAt: dateRange },
+                attributes: ['createdAt'],
+                raw: true,
+            }),
+            TestAttempt.findAll({
+                where: { userId, status: 'completed', completedAt: dateRange },
+                attributes: ['completedAt'],
+                raw: true,
+            }),
+        ]);
+
+        const days = new Map();
+        for (const day = new Date(start); day <= today; day.setUTCDate(day.getUTCDate() + 1)) {
+            const date = day.toISOString().slice(0, 10);
+            days.set(date, { date, sessionsCreated: 0, testsCompleted: 0 });
+        }
+        for (const { createdAt } of sessions) {
+            days.get(createdAt.toISOString().slice(0, 10)).sessionsCreated += 1;
+        }
+        for (const { completedAt } of tests) {
+            days.get(completedAt.toISOString().slice(0, 10)).testsCompleted += 1;
+        }
+
+        return res.status(200).json({ success: true, activity: [...days.values()] });
+    } catch {
+        return res.status(500).json({ success: false, message: 'Unable to load practice activity' });
+    }
+};
 
 exports.getAnalytics = async (req, res) => {
     try {

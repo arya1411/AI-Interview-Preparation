@@ -1,15 +1,17 @@
 import { motion as Motion } from 'framer-motion'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link } from 'react-router-dom'
 import { FiArrowRight, FiArrowUp } from 'react-icons/fi'
 import SplitText from '../Reactbits/SplitText'
 import HoloMosaic from '../Reactbits/HoloMosaic'
 import LandingStudy from '../components/LandingStudy'
 import LandingFeatures from '../components/LandingFeatures'
+import { useUser } from '../context/useUser'
 import useLandingScroll from '../utils/useLandingScroll'
 import styles from './LandingPage.module.css'
 
 const LandingPage = () => {
-  const navigate = useNavigate()
+  const { user, loading } = useUser()
+  const entryPath = user ? '/dashboard' : '/signup'
   const heroScroll = useLandingScroll(['start start', 'end start'])
   const footerScroll = useLandingScroll(['start end', 'end end'])
 
@@ -34,15 +36,19 @@ const LandingPage = () => {
               {/* nav links — +20% from text-[10px] → text-xs */}
               <a href="#features" className="text-xs font-bold tracking-widest uppercase text-neutral-400 transition hover:text-white">Features</a>
               <a href="#results"  className="text-xs font-bold tracking-widest uppercase text-neutral-400 transition hover:text-white">Results</a>
-              <button onClick={() => navigate('/login')} className="text-xs font-bold tracking-widest uppercase text-white">Sign In</button>
-              <button onClick={() => navigate('/signup')} className="rounded-full bg-white px-5 py-2 text-xs font-bold tracking-widest uppercase text-black transition hover:bg-neutral-200">
-                Get Started
-              </button>
+              {!loading && !user && <Link to="/login" className="text-xs font-bold tracking-widest uppercase text-white">Sign In</Link>}
+              {!loading && (
+                <Link to={entryPath} className="rounded-full bg-white px-5 py-2 text-xs font-bold tracking-widest uppercase text-black transition hover:bg-neutral-200">
+                  {user ? 'Dashboard' : 'Get Started'}
+                </Link>
+              )}
             </div>
 
-            <button onClick={() => navigate('/signup')} className="md:hidden rounded-full bg-white px-4 py-2 text-xs font-bold uppercase text-black">
-              Start
-            </button>
+            {!loading && (
+              <Link to={entryPath} className="md:hidden rounded-full bg-white px-4 py-2 text-xs font-bold uppercase text-black">
+                {user ? 'Dashboard' : 'Start'}
+              </Link>
+            )}
           </div>
         </nav>
 
@@ -75,12 +81,11 @@ const LandingPage = () => {
 
               <div className="mt-10 flex flex-wrap items-center gap-4">
                 {/* buttons — +20% from text-[11px] → text-sm */}
-                <button
-                  onClick={() => navigate('/signup')}
-                  className="rounded-full bg-white px-7 py-3 text-sm font-bold uppercase tracking-widest text-black transition hover:bg-neutral-200"
-                >
-                  Get Started
-                </button>
+                {!loading && (
+                  <Link to={entryPath} className="rounded-full bg-white px-7 py-3 text-sm font-bold uppercase tracking-widest text-black transition hover:bg-neutral-200">
+                    {user ? 'Open Dashboard' : 'Get Started'}
+                  </Link>
+                )}
                 <a
                   href="#features"
                   className="group flex items-center gap-2 text-sm font-bold uppercase tracking-widest text-neutral-400 transition hover:text-white"
@@ -191,8 +196,14 @@ const LandingPage = () => {
               <div>
                 <h2 className="font-semibold">Account</h2>
                 <ul className={styles.footerLinks}>
-                  <li><Link to="/signup">Create account</Link></li>
-                  <li><Link to="/login">Sign in</Link></li>
+                  {!loading && (user ? (
+                    <li><Link to="/dashboard">Dashboard</Link></li>
+                  ) : (
+                    <>
+                      <li><Link to="/signup">Create account</Link></li>
+                      <li><Link to="/login">Sign in</Link></li>
+                    </>
+                  ))}
                   <li><Link to="/forgot-password">Reset password</Link></li>
                 </ul>
               </div>

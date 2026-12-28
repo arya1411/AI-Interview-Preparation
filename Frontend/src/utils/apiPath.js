@@ -21,6 +21,7 @@ export const API_PATH = {
     },
     SESSION : {
         CREATE : '/api/sessions/create',
+        CHECK_CAPACITY : '/api/sessions/capacity',
         GET_ALL : '/api/sessions/my-sessions',
         GET_ONE :(id) => `/api/sessions/${id}`,
         DELETE : (id) => `/api/sessions/${id}`,
@@ -34,6 +35,7 @@ export const API_PATH = {
     },
     ANALYTICS : {
         GET : '/api/analytics',
+        GET_ACTIVITY : '/api/analytics/activity',
         GET_WEAK_TOPICS : '/api/analytics/weak-topics'
     },
     IMAGE :{

@@ -1,12 +1,11 @@
-import { createElement, useEffect, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import moment from 'moment'
 import {
   FiPlus, FiArrowRight, FiLoader, FiTrash2,
-  FiBookOpen, FiZap, FiLayers,
+  FiBookOpen, FiZap,
 } from 'react-icons/fi'
 import AppShell from '../../components/layout/AppShell'
-import Modal from '../../components/Modal'
 import axiosInstance from '../../utils/axiosInstance'
 import { API_PATH } from '../../utils/apiPath'
 import { getErrorMessage } from '../../utils/helper'
@@ -45,13 +44,7 @@ export default function CoreSubjectsDashboard() {
 
   const [sessions, setSessions]         = useState([])
   const [loading, setLoading]           = useState(true)
-  const [showModal, setShowModal]       = useState(false)
   const [busy, setBusy]                 = useState(false)
-
-  const [form, setForm] = useState({
-    topicToFocus: '',
-    mode: 'preparation',
-  })
 
   // ── fetch ──────────────────────────────────────────────────────────────────
   const fetchSessions = async () => {
@@ -69,18 +62,12 @@ export default function CoreSubjectsDashboard() {
   useEffect(() => { fetchSessions() }, [])
 
   // ── create ─────────────────────────────────────────────────────────────────
-  const onCreateSession = async (e) => {
-    e.preventDefault()
-    const topicToFocus = form.topicToFocus.trim()
-    if (!topicToFocus) {
-      notifyError('Enter a domain subject')
-      return
-    }
+  const onCreateSession = async () => {
     setBusy(true)
     try {
+      await axiosInstance.get(API_PATH.SESSION.CHECK_CAPACITY)
       // 1. Generate questions via AI
       const { data: aiData } = await axiosInstance.post(API_PATH.AI.GENERATE_CORE_SUBJECTS, {
-        topicToFocus,
         numberOfQuestions: NUMBER_OF_QUESTIONS,
       })
 
@@ -89,7 +76,6 @@ export default function CoreSubjectsDashboard() {
 
       // 2. Save the same descriptive questions for preparation and test mode.
       const { data: sessionData } = await axiosInstance.post(API_PATH.SESSION.CREATE, {
-        topicToFocus,
         type: 'core',
         questionFormat: 'descriptive', // always descriptive — core is theory-based
         questions: generated.map((q) => ({
@@ -102,16 +88,10 @@ export default function CoreSubjectsDashboard() {
 
       const createdId = sessionData?.session?._id ?? sessionData?.session?.id
       notifySuccess('Core session created!')
-      setShowModal(false)
-      fetchSessions()
-
       if (createdId) {
-        // Route based on mode selection
-        if (form.mode === 'test') {
-          navigate(`/session/${createdId}/test`)
-        } else {
-          navigate(`/session/${createdId}`)
-        }
+        navigate(`/session/${createdId}`)
+      } else {
+        fetchSessions()
       }
     } catch (err) {
       notifyError(getErrorMessage(err, 'Failed to create session'))
@@ -160,9 +140,6 @@ export default function CoreSubjectsDashboard() {
             {s}
           </span>
         ))}
-        <span className={`rounded border px-2 py-0.5 text-[9px] font-bold uppercase tracking-wider ${DOMAIN_COLOR}`}>
-          Domain
-        </span>
       </div>
 
       {/* ── Header actions ── */}
@@ -170,14 +147,17 @@ export default function CoreSubjectsDashboard() {
         <div>
           <h2 className="text-sm font-bold uppercase tracking-widest text-white">Session Registry</h2>
           <p className="mt-1 text-[10px] font-medium uppercase tracking-wider text-neutral-400">
-            OS · DBMS · CN · OOPs · Domain — all in one session.
+            {NUMBER_OF_QUESTIONS} questions per new session
           </p>
         </div>
         <button
-          onClick={() => setShowModal(true)}
-          className="flex items-center gap-3 bg-white px-6 py-3 text-[10px] font-bold uppercase tracking-widest text-black transition hover:bg-neutral-200"
+          type="button"
+          onClick={onCreateSession}
+          disabled={busy}
+          className="flex min-h-11 items-center gap-3 bg-white px-6 py-3 text-[10px] font-bold uppercase tracking-widest text-black transition hover:bg-neutral-200 disabled:opacity-50"
         >
-          <FiPlus size={14} /> New Core Session
+          {busy ? <FiLoader className="animate-spin" size={14} /> : <FiPlus size={14} />}
+          {busy ? 'Generating questions...' : 'Generate Core Questions'}
         </button>
       </div>
 
@@ -268,131 +248,6 @@ export default function CoreSubjectsDashboard() {
           })}
         </div>
       )}
-
-      {/* ══════════════════════════════════════════
-          CREATE MODAL
-      ══════════════════════════════════════════ */}
-      <Modal
-        open={showModal}
-        title="NEW CORE SUBJECTS SESSION"
-        onClose={() => setShowModal(false)}
-      >
-        <form onSubmit={onCreateSession} className="space-y-6">
-
-          {/* Domain topic (5th subject) */}
-          <div>
-            <label htmlFor="core-domain" className="mb-2 block text-[10px] font-bold uppercase tracking-widest text-neutral-400">
-              Domain Subject
-            </label>
-            <input
-              id="core-domain"
-              required
-              type="text"
-              maxLength={255}
-              className="input-minimal"
-              value={form.topicToFocus}
-              onChange={(e) => setForm((prev) => ({ ...prev, topicToFocus: e.target.value }))}
-              placeholder="e.g. React, ML, Cloud, Android…"
-            />
-            {/* Fixed subjects reminder */}
-            <div className="mt-3 flex flex-wrap gap-2">
-              {CORE_SUBJECTS.map((s) => (
-                <span key={s} className={`rounded border px-2 py-0.5 text-[9px] font-bold uppercase tracking-wider ${SUBJECT_COLORS[s]}`}>
-                  {s}
-                </span>
-              ))}
-              <span className="text-[9px] font-bold uppercase tracking-widest text-neutral-500 self-center">+</span>
-              <span className={`rounded border px-2 py-0.5 text-[9px] font-bold uppercase tracking-wider ${DOMAIN_COLOR}`}>
-                {form.topicToFocus || 'Domain'}
-              </span>
-            </div>
-          </div>
-
-          {/* Mode selector — Preparation or Test */}
-          <div>
-            <label className="mb-3 block text-[10px] font-bold uppercase tracking-widest text-neutral-400">
-              Mode
-            </label>
-            <div className="grid grid-cols-2 gap-3">
-              {[
-                {
-                  value: 'preparation',
-                  label: 'Preparation',
-                  icon:  FiBookOpen,
-                  desc:  'Study Q&A with AI explanations, pin and note questions',
-                },
-                {
-                  value: 'test',
-                  label: 'Test',
-                  icon:  FiZap,
-                  desc:  'Answer questions one by one — AI evaluates your performance',
-                },
-              ].map(({ value, label, icon, desc }) => (
-                <button
-                  key={value}
-                  type="button"
-                  onClick={() => setForm((prev) => ({ ...prev, mode: value }))}
-                  className={`flex flex-col items-start gap-2 rounded-lg border p-4 text-left transition ${
-                    form.mode === value
-                      ? value === 'test'
-                        ? 'border-violet-600 bg-violet-900/20'
-                        : 'border-sky-600 bg-sky-900/20'
-                      : 'border-neutral-700 bg-neutral-900 hover:border-neutral-500'
-                  }`}
-                >
-                  <div className="flex items-center gap-2">
-                    {createElement(icon, {
-                      size: 14,
-                      className: form.mode === value
-                        ? value === 'test' ? 'text-violet-400' : 'text-sky-400'
-                        : 'text-neutral-400',
-                    })}
-                    <span className={`text-[11px] font-bold uppercase tracking-widest ${
-                      form.mode === value
-                        ? value === 'test' ? 'text-violet-300' : 'text-sky-300'
-                        : 'text-neutral-300'
-                    }`}>
-                      {label}
-                    </span>
-                  </div>
-                  <p className="text-[10px] leading-relaxed text-neutral-500">{desc}</p>
-                </button>
-              ))}
-            </div>
-          </div>
-
-          {/* Info note */}
-          <div className="rounded-lg border border-neutral-800 bg-neutral-900/50 p-4">
-            <div className="flex items-start gap-3">
-              <FiLayers size={14} className="mt-0.5 shrink-0 text-neutral-500" />
-              <p className="text-[11px] leading-relaxed text-neutral-400">
-                Generates <span className="font-bold text-white">{NUMBER_OF_QUESTIONS} questions</span> split across
-                {' '}<span className="font-bold text-white">OS, DBMS, CN, OOPs</span>{' '}
-                and <span className="font-bold text-rose-400">{form.topicToFocus || 'your domain'}</span>.
-                Mix of easy, medium, and hard — all conceptual, no coding.
-              </p>
-            </div>
-          </div>
-
-          <button
-            type="submit"
-            disabled={busy}
-            className="flex w-full items-center justify-center gap-3 bg-white py-3 text-[10px] font-bold uppercase tracking-widest text-black transition hover:bg-neutral-200 disabled:opacity-50"
-          >
-            {busy ? (
-              <>
-                <FiLoader className="animate-spin" size={13} />
-                Generating questions…
-              </>
-            ) : (
-              <>
-                {form.mode === 'test' ? <FiZap size={13} /> : <FiBookOpen size={13} />}
-                Generate &amp; {form.mode === 'test' ? 'Start Test' : 'Start Preparation'}
-              </>
-            )}
-          </button>
-        </form>
-      </Modal>
     </AppShell>
   )
 }

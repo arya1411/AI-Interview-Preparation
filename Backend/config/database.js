@@ -6,7 +6,9 @@ const databaseConnection = {
   password: process.env.DB_PASSWORD || 'password',
   host: process.env.DB_HOST || 'localhost',
   port: Number(process.env.DB_PORT || 5432),
-  ssl: process.env.DB_SSL === 'false' ? false : { rejectUnauthorized: false },
+  ssl: process.env.DB_SSL === 'false'
+    ? false
+    : { rejectUnauthorized: process.env.DB_SSL_VERIFY === 'true' },
 };
 
 const { database, user, password, host, port, ssl } = databaseConnection;
@@ -25,7 +27,7 @@ const sequelize = new Sequelize(database, user, password, {
   }
 );
 
-const connectDB = async () => {
+const connectDB = async ({ schema = 'alter' } = {}) => {
   try {
     await sequelize.authenticate();
     console.log('PostgreSQL connection established successfully');
@@ -53,8 +55,10 @@ const connectDB = async () => {
     Question.hasMany(TestAnswer, { foreignKey: 'questionId', as: 'testAnswers' });
     TestAnswer.belongsTo(Question, { foreignKey: 'questionId', as: 'question' });
     
-    await sequelize.sync({ alter: true });
-    console.log('Database synchronized');
+    if (schema !== 'managed') {
+      await sequelize.sync({ alter: schema === 'alter' });
+      console.log('Database schema prepared');
+    }
   } catch (error) {
     console.error('Unable to connect to PostgreSQL:', error);
     throw error;

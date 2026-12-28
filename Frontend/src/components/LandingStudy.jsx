@@ -7,6 +7,7 @@ import {
   LuLayers, LuMinus, LuPlus, LuScanLine, LuTimer, LuTrendingUp,
 } from 'react-icons/lu'
 import sessionPreview from '../assets/latestDashboard.png'
+import { useUser } from '../context/useUser'
 import useLandingScroll from '../utils/useLandingScroll'
 import styles from './LandingStudy.module.css'
 
@@ -48,6 +49,7 @@ const TEST_DETAILS = [
 ]
 
 export default function LandingStudy() {
+  const { user, loading } = useUser()
   const subjectScroll = useLandingScroll()
   const resultsScroll = useLandingScroll()
   const startScroll = useLandingScroll()
@@ -133,12 +135,14 @@ export default function LandingStudy() {
       <Motion.section {...startScroll} aria-labelledby="start-title" className={styles.start}>
         <div className={styles.frame}>
           <div className={styles.startLayout}>
-            <h2 id="start-title" className={styles.display}>Start your first session.</h2>
+            <h2 id="start-title" className={styles.display}>{user ? 'Continue practicing.' : 'Start your first session.'}</h2>
             <div className={styles.startActions}>
-              <Link to="/signup" className={styles.startPrimary}>
-                Create account <LuArrowUpRight size={18} aria-hidden="true" />
-              </Link>
-              <Link to="/login" className={styles.startSecondary}>Sign in</Link>
+              {!loading && (
+                <Link to={user ? '/dashboard' : '/signup'} className={styles.startPrimary}>
+                  {user ? 'Open Dashboard' : 'Create account'} <LuArrowUpRight size={18} aria-hidden="true" />
+                </Link>
+              )}
+              {!loading && !user && <Link to="/login" className={styles.startSecondary}>Sign in</Link>}
             </div>
           </div>
         </div>

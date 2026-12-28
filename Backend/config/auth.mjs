@@ -17,7 +17,10 @@ const baseURL = BETTER_AUTH_URL || `http://localhost:${process.env.PORT || 8000}
 const clientURL = CLIENT_URL || 'http://localhost:5173';
 const mail = SMTP_URL && AUTH_EMAIL_FROM ? nodemailer.createTransport(SMTP_URL) : null;
 
-export const authPool = new pg.Pool(databaseConfig.databaseConnection);
+export const authPool = new pg.Pool({
+    ...databaseConfig.databaseConnection,
+    connectionTimeoutMillis: 4000,
+});
 
 export const auth = betterAuth({
     database: authPool,

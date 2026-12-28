@@ -286,7 +286,7 @@ const SessionDetail = () => {
     closeNoteDialog()
   }
 
-  const topics = session?.topicsToFocus || session?.topicToFocus || '—'
+  const topics = session?.topicsToFocus || session?.topicToFocus || (isCoreSession ? 'OS, DBMS, CN, OOPs' : '—')
   const experience = session?.experince || session?.experience || '—'
   const questionCount = session?.questions?.length || 0
 

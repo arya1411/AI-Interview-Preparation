@@ -2,7 +2,7 @@
 
 > **Version 2.0** - Enhanced with Core Subjects, Test Mode, Analytics & PostgreSQL
 
-PrepAI is a comprehensive full-stack interview preparation platform that generates role-specific technical interview questions using AI. It features structured preparation sessions, interactive test mode, performance analytics, and core CS fundamentals coverage.
+PrepAI is a proprietary interview preparation service owned and operated by Arya. Candidates use it to practice role-specific questions, take timed tests, and review their progress. This README covers development and operation of the service.
 
 ## 🎯 Key Features
 
@@ -214,12 +214,9 @@ All rate limit responses return **HTTP 429** with `retryAfter` value.
 - PostgreSQL database for development (a local server or a dedicated hosted development database)
 - Groq API key from [console.groq.com/keys](https://console.groq.com/keys)
 
-### 1️⃣ Clone & Install
+### 1️⃣ Install from the repository root
 
 ```bash
-git clone https://github.com/arya1411/AI-Interview-Preparation.git
-cd AI-Interview-Preparation
-
 # Install backend dependencies
 cd Backend
 npm ci
@@ -282,13 +279,19 @@ Open `http://localhost:5173/login` for local sign-in testing. If port 5173 is bu
 
 ## 🌐 Deployment
 
-### Backend (Render)
+### Docker Compose on Oracle Cloud
+
+Run the frontend and API in Docker on a single OCI VM. Caddy serves the frontend, proxies API requests, and manages HTTPS for the production hostname. The Compose and Caddy configuration is maintained locally by the operator.
+
+### Legacy Render and Vercel deployment
+
+#### Backend (Render)
 - Platform: [Render.com](https://render.com)
 - Build Command: `npm install`
 - Start Command: `npm start`
 - Set all environment variables in Render dashboard
 
-### Frontend (Vercel)
+#### Frontend (Vercel)
 - Platform: [Vercel](https://vercel.com)
 - Framework: Vite
 - Build Command: `npm run build`
@@ -356,20 +359,6 @@ Open `http://localhost:5173/login` for local sign-in testing. If port 5173 is bu
 - [ ] **WebSocket Support** - Real-time collaboration features
 - [ ] **Role-Based Access** - Admin dashboard for content management
 
-## 🤝 Contributing
-
-Contributions are welcome! Please follow these steps:
-
-1. Fork the repository
-2. Create a feature branch (`git checkout -b feature/AmazingFeature`)
-3. Commit your changes (`git commit -m 'Add some AmazingFeature'`)
-4. Push to the branch (`git push origin feature/AmazingFeature`)
-5. Open a Pull Request
-
-## 📝 License
-
-This project is licensed under the MIT License - see the LICENSE file for details.
-
 ## 🙏 Acknowledgments
 
 - **Groq** for providing fast and free AI inference
@@ -378,19 +367,6 @@ This project is licensed under the MIT License - see the LICENSE file for detail
 - **Render** for backend hosting
 - React, Vite, and the entire open-source community
 
-## 📧 Contact
+## Hosted service
 
-- **Author**: Arya
-- **GitHub**: [@arya1411](https://github.com/arya1411)
-- **Repository**: [AI-Interview-Preparation](https://github.com/arya1411/AI-Interview-Preparation)
-- **Live Demo**: [PrepAI Platform](https://ai-interview-preparation-pied.vercel.app)
-
----
-
-<div align="center">
-
-**Built with ❤️ using React, Node.js, PostgreSQL & Groq AI**
-
-[⭐ Star this repo](https://github.com/arya1411/AI-Interview-Preparation) | [🐛 Report Bug](https://github.com/arya1411/AI-Interview-Preparation/issues) | [💡 Request Feature](https://github.com/arya1411/AI-Interview-Preparation/issues)
-
-</div>
+[Open PrepAI](https://ai-interview-preparation-pied.vercel.app)

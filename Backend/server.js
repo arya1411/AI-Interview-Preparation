@@ -68,6 +68,20 @@ app.get("/ping", (req, res) => {
     res.status(200).send("Server is alive");
 });
 
+app.get("/ready", async (req, res) => {
+    res.set("Cache-Control", "no-store");
+    try {
+        const { authPool } = await import('./config/auth.mjs');
+        await authPool.query({
+            text: 'SELECT 1 FROM "Users", auth_sessions LIMIT 0',
+            query_timeout: 3000,
+        });
+        res.status(200).json({ status: "ready" });
+    } catch {
+        res.status(503).json({ status: "unavailable" });
+    }
+});
+
 app.post("/api/ai/generate-questions" , protect , aiBurstLimiter, aiDailyLimiter, generateInterviewQuestions);
 app.post("/api/ai/generate-explanation" , protect , aiBurstLimiter, aiDailyLimiter, generateConceptExplanation);
 app.post("/api/ai/generate-mcq" , protect , aiBurstLimiter, aiDailyLimiter, generateMCQQuestions);
@@ -84,9 +98,14 @@ const PORT = process.env.PORT || 8000;
 
 const startServer = async () => {
     try {
-        const { prepareAuth } = await import('./config/prepareAuth.mjs');
-        await connectDB();
-        await prepareAuth();
+        if (process.env.MANAGE_DB_SCHEMA === 'false') {
+            await import('./config/auth.mjs');
+            await connectDB({ schema: 'managed' });
+        } else {
+            const { prepareAuth } = await import('./config/prepareAuth.mjs');
+            await connectDB();
+            await prepareAuth();
+        }
         cron.schedule('0 * * * *', async () => {
             try {
                 const { authPool } = await import('./config/auth.mjs');

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Link, useNavigate, useSearchParams } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { motion as Motion } from 'framer-motion'
 import { FiSquare, FiArrowRight } from 'react-icons/fi'
 import { authClient } from '../../utils/authClient'
@@ -14,7 +14,6 @@ const validateEmail = (email) => {
 }
 
 const LoginPage = () => {
-  const navigate = useNavigate()
   const { refreshUser } = useUser()
   const [searchParams] = useSearchParams()
   const [busy, setBusy] = useState(false)
@@ -72,7 +71,6 @@ const LoginPage = () => {
       }
       await refreshUser()
       notifySuccess('Welcome back!')
-      navigate('/dashboard')
     } catch {
       notifyError('Could not sign in. Please try again.')
     } finally {

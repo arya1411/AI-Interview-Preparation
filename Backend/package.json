@@ -10,7 +10,8 @@
   },
   "keywords": [],
   "author": "",
-  "license": "ISC",
+  "private": true,
+  "license": "UNLICENSED",
   "description": "",
   "dependencies": {
     "@google/genai": "^1.48.0",

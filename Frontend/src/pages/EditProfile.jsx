@@ -3,7 +3,7 @@ import { useSearchParams } from 'react-router-dom'
 import { FiUser, FiMail, FiUploadCloud, FiCamera, FiSquare } from 'react-icons/fi'
 import AppShell from '../components/layout/AppShell'
 import { useUser } from '../context/useUser'
-import uploadImage from '../utils/uploadimage'
+import uploadImage, { profileUploadsEnabled } from '../utils/uploadimage'
 import { notifyError, notifySuccess } from '../utils/toast'
 import { getErrorMessage } from '../utils/helper'
 import { authClient } from '../utils/authClient'
@@ -62,10 +62,12 @@ const EditProfile = () => {
                 <div className="grid h-24 w-24 place-items-center border border-neutral-200 bg-white text-3xl font-bold text-black dark:border-neutral-800 dark:bg-neutral-950 dark:text-white">
                   {initials}
                 </div>
-                <label className="absolute -bottom-2 -right-2 grid h-8 w-8 cursor-pointer place-items-center bg-black text-white dark:bg-white dark:text-black">
-                  <FiCamera size={14} />
-                  <input className="hidden" type="file" accept="image/*" onChange={onPickImage} />
-                </label>
+                {profileUploadsEnabled && (
+                  <label className="absolute -bottom-2 -right-2 grid h-8 w-8 cursor-pointer place-items-center bg-black text-white dark:bg-white dark:text-black">
+                    <FiCamera size={14} />
+                    <input className="hidden" type="file" accept="image/*" onChange={onPickImage} />
+                  </label>
+                )}
               </div>
               <div>
                 <h2 className="text-xl font-bold uppercase tracking-widest text-black dark:text-white">{user?.name}</h2>
@@ -118,21 +120,23 @@ const EditProfile = () => {
                 {searchParams.has('error') && <p role="alert" className="mt-2 text-sm">Could not link Google. Choose a Google account with your PrepAI email.</p>}
               </div>
 
-              <div>
-                <label className="mb-3 block text-[10px] font-bold uppercase tracking-widest text-neutral-400">
-                  Identity Image Change
-                </label>
-                <label className="flex cursor-pointer items-center gap-4 border border-dashed border-neutral-200 p-6 transition hover:border-black dark:border-neutral-800 dark:hover:border-white">
-                  <FiUploadCloud size={20} className="text-neutral-400" />
-                  <div>
-                    <p className="text-[10px] font-bold uppercase tracking-widest text-black dark:text-white">
-                      Upload New Identity File
-                    </p>
-                    <p className="mt-1 text-[9px] font-medium tracking-wide text-neutral-400">PNG, JPG // MAX 5MB</p>
-                  </div>
-                  <input className="hidden" type="file" accept="image/*" onChange={onPickImage} />
-                </label>
-              </div>
+              {profileUploadsEnabled && (
+                <div>
+                  <label className="mb-3 block text-[10px] font-bold uppercase tracking-widest text-neutral-400">
+                    Identity Image Change
+                  </label>
+                  <label className="flex cursor-pointer items-center gap-4 border border-dashed border-neutral-200 p-6 transition hover:border-black dark:border-neutral-800 dark:hover:border-white">
+                    <FiUploadCloud size={20} className="text-neutral-400" />
+                    <div>
+                      <p className="text-[10px] font-bold uppercase tracking-widest text-black dark:text-white">
+                        Upload New Identity File
+                      </p>
+                      <p className="mt-1 text-[9px] font-medium tracking-wide text-neutral-400">PNG, JPG // MAX 5MB</p>
+                    </div>
+                    <input className="hidden" type="file" accept="image/*" onChange={onPickImage} />
+                  </label>
+                </div>
+              )}
             </div>
 
             <div className="mt-12 border border-neutral-100 bg-neutral-50 p-4 dark:border-neutral-900 dark:bg-neutral-900/50">

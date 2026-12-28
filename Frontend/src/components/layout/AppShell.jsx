@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useLocation } from 'react-router-dom'
 import { motion as Motion, AnimatePresence } from 'framer-motion'
 import {
@@ -26,6 +26,17 @@ const AppShell = ({ children, title, subtitle, compactHeader = false }) => {
   const navigate = useNavigate()
   const location = useLocation()
   const [sidebarOpen, setSidebarOpen] = useState(false)
+  const menuButton = useRef(null)
+  const closeButton = useRef(null)
+
+  const closeSidebar = () => {
+    setSidebarOpen(false)
+    menuButton.current?.focus()
+  }
+
+  useEffect(() => {
+    if (sidebarOpen) closeButton.current?.focus()
+  }, [sidebarOpen])
 
   const handleLogout = async () => {
     try {
@@ -39,9 +50,9 @@ const AppShell = ({ children, title, subtitle, compactHeader = false }) => {
   const initials = (user?.name || 'G').slice(0, 2).toUpperCase()
 
   const sidebarContent = (
-    <div className="flex h-full flex-col border-r border-neutral-800 bg-neutral-950">
+    <div className="flex h-full flex-col overflow-y-auto overscroll-contain border-r border-neutral-800 bg-neutral-950">
       {/* Logo */}
-      <Link to="/" className="flex items-center gap-2.5 px-6 pb-8 pt-10">
+      <Link to="/" className="flex min-h-11 items-center gap-2.5 px-6 py-3 lg:pb-8 lg:pt-10">
         <FiSquare className="text-white" size={24} strokeWidth={2.5} />
         <span className="text-sm font-bold tracking-widest uppercase text-white">
           PrepAI
@@ -58,7 +69,8 @@ const AppShell = ({ children, title, subtitle, compactHeader = false }) => {
               key={item.path}
               to={item.path}
               onClick={() => setSidebarOpen(false)}
-              className={`group flex items-center gap-3 px-3 py-2 text-xs font-semibold tracking-wide uppercase transition-all duration-200 ${
+              aria-current={isActive ? 'page' : undefined}
+              className={`group flex min-h-11 items-center gap-3 px-3 py-2 text-xs font-semibold tracking-wide uppercase transition-all duration-200 lg:min-h-0 ${
                 isActive
                   ? 'text-white'
                   : 'text-neutral-400 hover:text-white'
@@ -75,7 +87,7 @@ const AppShell = ({ children, title, subtitle, compactHeader = false }) => {
       </nav>
 
       {/* Footer */}
-      <div className="px-6 pb-6">
+      <div className="px-6 py-4 lg:pb-6 lg:pt-0">
         <div className="mb-4 flex items-center gap-3">
           <div className="grid h-8 w-8 place-items-center border border-neutral-800 text-[10px] font-bold text-white">
             {initials}
@@ -89,7 +101,7 @@ const AppShell = ({ children, title, subtitle, compactHeader = false }) => {
         <button
           type="button"
           onClick={handleLogout}
-          className="flex w-full items-center justify-center gap-2 border border-neutral-700 bg-neutral-950 py-2 text-[10px] font-bold uppercase tracking-widest text-white transition hover:bg-white hover:text-black"
+          className="flex min-h-11 w-full items-center justify-center gap-2 border border-neutral-700 bg-neutral-950 py-2 text-[10px] font-bold uppercase tracking-widest text-white transition hover:bg-white hover:text-black lg:min-h-0"
         >
           <FiLogOut size={12} />
           Sign Out
@@ -114,16 +126,32 @@ const AppShell = ({ children, title, subtitle, compactHeader = false }) => {
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
               className="fixed inset-0 z-40 bg-black/50 backdrop-blur-sm lg:hidden"
-              onClick={() => setSidebarOpen(false)}
+              onClick={closeSidebar}
             />
             <Motion.aside
               initial={{ x: -280 }}
               animate={{ x: 0 }}
               exit={{ x: -280 }}
               transition={{ type: 'spring', damping: 30, stiffness: 300 }}
-              className="fixed inset-y-0 left-0 z-50 w-64 lg:hidden"
+              id="workspace-menu"
+              aria-label="Workspace navigation"
+              onKeyDown={(event) => {
+                if (event.key === 'Escape') closeSidebar()
+              }}
+              className="fixed inset-y-0 left-0 z-50 flex w-64 max-w-[calc(100%-3rem)] flex-col bg-neutral-950 lg:hidden"
             >
-              {sidebarContent}
+              <div className="flex shrink-0 justify-end border-r border-neutral-800 px-4 pt-3">
+                <button
+                  ref={closeButton}
+                  type="button"
+                  aria-label="Close navigation"
+                  onClick={closeSidebar}
+                  className="grid size-11 place-items-center border border-neutral-800 text-white"
+                >
+                  <FiX size={18} />
+                </button>
+              </div>
+              <div className="min-h-0 flex-1">{sidebarContent}</div>
             </Motion.aside>
           </>
         )}
@@ -132,15 +160,19 @@ const AppShell = ({ children, title, subtitle, compactHeader = false }) => {
       {/* ── Main content ── */}
       <div className="flex min-w-0 flex-1 flex-col lg:pl-64">
         {/* Top bar */}
-        <header className="sticky top-0 z-20 border-b border-neutral-800 bg-neutral-950 px-6 py-4 lg:px-10">
+        <header className="sticky top-0 z-20 border-b border-neutral-800 bg-neutral-950 px-4 py-2.5 sm:px-6 sm:py-4 lg:px-10">
           <div className="flex items-center justify-between">
-            <div className="flex items-center gap-4">
+            <div className="flex min-w-0 items-center gap-3 sm:gap-4">
               <button
+                ref={menuButton}
                 type="button"
+                aria-label="Open navigation"
+                aria-expanded={sidebarOpen}
+                aria-controls={sidebarOpen ? 'workspace-menu' : undefined}
                 onClick={() => setSidebarOpen(true)}
-                className="grid h-10 w-10 place-items-center border border-neutral-800 text-white lg:hidden"
+                className="grid size-11 shrink-0 place-items-center border border-neutral-800 text-white lg:hidden"
               >
-                {sidebarOpen ? <FiX size={18} /> : <FiMenu size={18} />}
+                <FiMenu size={18} />
               </button>
 
               <div>
@@ -164,7 +196,7 @@ const AppShell = ({ children, title, subtitle, compactHeader = false }) => {
         </header>
 
         {/* Page content */}
-        <main className="flex-1 px-6 py-10 lg:px-10">{children}</main>
+        <main className="flex-1 px-4 py-5 sm:px-6 sm:py-10 lg:px-10">{children}</main>
       </div>
     </div>
   )

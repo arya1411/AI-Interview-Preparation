@@ -1,6 +1,8 @@
 import axiosInstance from './axiosInstance'
 import { API_PATH } from './apiPath'
 
+export const profileUploadsEnabled = import.meta.env.VITE_ENABLE_PROFILE_UPLOADS !== 'false'
+
 const uploadImage = async (file) => {
   const formData = new FormData()
   formData.append('image', file)

@@ -6,18 +6,26 @@ const coreSubjectsPrompt = (topicToFocus, numberOfQuestions, previousQuestions =
         ? `Previously asked questions to avoid repeating or paraphrasing: ${JSON.stringify(previousQuestions)}`
         : "";
     
-    // Calculate subject distribution
-    const questionsPerSubject = Math.floor(numberOfQuestions / 5);
-    const remainder = numberOfQuestions % 5;
+    const subjects = [
+        { label: "Operating Systems (OS)", key: "OS" },
+        { label: "Database Management Systems (DBMS)", key: "DBMS" },
+        { label: "Computer Networks (CN)", key: "CN" },
+        { label: "Object-Oriented Programming (OOPs)", key: "OOPs" },
+    ];
+    if (topicToFocus) {
+        subjects.push({ label: `${JSON.stringify(topicToFocus)} Fundamentals`, key: topicToFocus });
+    }
+    const questionsPerSubject = Math.floor(numberOfQuestions / subjects.length);
+    const remainder = numberOfQuestions % subjects.length;
+    const subjectDistribution = subjects.map(({ label }, index) =>
+        `${index + 1}. ${label} - ${questionsPerSubject + (index < remainder ? 1 : 0)} questions`,
+    ).join("\n");
+    const subjectKeys = subjects.map(({ key }) => JSON.stringify(key)).join(", ");
     
     return `You are an expert technical interviewer conducting a Core Subjects / CS Fundamentals round.
 
-You must generate exactly ${numberOfQuestions} questions covering CORE COMPUTER SCIENCE FUNDAMENTALS, split across these 5 subjects:
-1. Operating Systems (OS) - ${questionsPerSubject + (remainder > 0 ? 1 : 0)} questions
-2. Database Management Systems (DBMS) - ${questionsPerSubject + (remainder > 1 ? 1 : 0)} questions
-3. Computer Networks (CN) - ${questionsPerSubject + (remainder > 2 ? 1 : 0)} questions
-4. Object-Oriented Programming (OOPs) - ${questionsPerSubject + (remainder > 3 ? 1 : 0)} questions
-5. ${JSON.stringify(topicToFocus)} Fundamentals - ${questionsPerSubject + (remainder > 4 ? 1 : 0)} questions about concepts specific to the chosen domain
+You must generate exactly ${numberOfQuestions} questions covering CORE COMPUTER SCIENCE FUNDAMENTALS, split across these ${subjects.length} subjects:
+${subjectDistribution}
 
 Difficulty counts:
 - ${easy} easy questions about basic behavior or a concrete comparison
@@ -30,7 +38,7 @@ Rules:
 2. The response must be parseable with JSON.parse().
 3. Every item must have EXACTLY this shape with NO extra keys:
    { "question": "...", "answer": "...", "subject": "...", "difficulty": "..." }
-4. "subject" must be EXACTLY one of: "OS", "DBMS", "CN", "OOPs", ${JSON.stringify(topicToFocus)}
+4. "subject" must be EXACTLY one of: ${subjectKeys}
 5. "difficulty" must be EXACTLY one of: "easy", "medium", "hard" (lowercase only)
 6. Test fundamentals through concrete situations. Name the implementation if its behavior matters. State the assumptions, ask one clear question in prose, and avoid repeated concepts or generic trivia.
 7. Aim for 65–105 words, usually 4–6 sentences. Give the direct answer, explain the mechanism, and connect it to the expected behavior or trade-off in the question.

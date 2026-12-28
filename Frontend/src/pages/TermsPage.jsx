@@ -90,9 +90,9 @@ export default function TermsPage() {
           </section>
 
           <section>
-            <h2>Changes and contact</h2>
+            <h2>Changes to these terms</h2>
             <p>
-              PrepAI may update these terms as the service or legal requirements change. Updated terms will appear on this page. For questions about these terms, use the contact information in the <a href="https://github.com/arya1411/AI-Interview-Preparation#-contact">PrepAI project README</a>. Keep account details and practice answers out of public messages.
+              PrepAI may update these terms as the service or legal requirements change. Updated terms will appear on this page.
             </p>
           </section>
         </article>

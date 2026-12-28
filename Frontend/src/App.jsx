@@ -11,6 +11,7 @@ import TestMode from './pages/Test/TestMode'
 import TestResult from './pages/Test/TestResult'
 import CoreSubjectsDashboard from './pages/Core/CoreSubjectsDashboard'
 import EditProfile from './pages/EditProfile'
+import GuestRoute from './routes/GuestRoute'
 import PrivateRoute from './routes/PrivateRoute'
 
 function App() {
@@ -18,8 +19,10 @@ function App() {
     <Routes>
       <Route path="/" element={<LandingPage />} />
       <Route path="/terms" element={<TermsPage />} />
-      <Route path="/login" element={<LoginPage />} />
-      <Route path="/signup" element={<SignupPage />} />
+      <Route element={<GuestRoute />}>
+        <Route path="/login" element={<LoginPage />} />
+        <Route path="/signup" element={<SignupPage />} />
+      </Route>
       <Route path="/forgot-password" element={<PasswordRecovery key="forgot" />} />
       <Route path="/reset-password" element={<PasswordRecovery key="reset" reset />} />
 

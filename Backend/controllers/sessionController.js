@@ -1,8 +1,28 @@
 const Session = require('../models/Session');
 const Question = require("../models/Question");
+const User = require('../models/User');
+const { Transaction } = require('sequelize');
+const { sequelize } = require('../config/database');
 
+const MAX_SAVED_SESSIONS = 20;
 
+const sessionLimitReached = (res) => res.status(409).json({
+    success: false,
+    code: 'SESSION_LIMIT_REACHED',
+    message: `You can save up to ${MAX_SAVED_SESSIONS} sessions across Preparation, Test Arena, and Core Subjects. Delete a session to make room.`,
+});
 
+exports.checkSessionCapacity = async (req, res) => {
+    try {
+        const count = await Session.count({ where: { userId: req.user.id } });
+        res.set('Cache-Control', 'no-store');
+        if (count >= MAX_SAVED_SESSIONS) return sessionLimitReached(res);
+        return res.status(204).end();
+    } catch (error) {
+        console.error('Could not check session capacity:', error.name);
+        return res.status(500).json({ success: false, message: 'Could not check session capacity. Please try again.' });
+    }
+};
 
 const serializeSession = (session) => {
     const plain = session && typeof session.toJSON === 'function' ? session.toJSON() : session;
@@ -30,10 +50,10 @@ exports.createSession = async (req , res ) => {
         const sessionType = ['preparation', 'test', 'core'].includes(type) ? type : 'preparation';
         const isCore = sessionType === 'core';
         const selectedTopics = topicsToFocus || topicToFocus;
-        const sessionTopics = isCore && typeof selectedTopics === 'string' ? selectedTopics.trim() : selectedTopics;
+        const coreDomain = selectedTopics ?? '';
 
-        if (isCore && (typeof sessionTopics !== 'string' || !sessionTopics || sessionTopics.length > 255)) {
-            return res.status(400).json({ success: false, message: "A domain subject of up to 255 characters is required" });
+        if (isCore && (typeof coreDomain !== 'string' || coreDomain.trim().length > 255)) {
+            return res.status(400).json({ success: false, message: "The optional domain subject can have up to 255 characters" });
         }
 
         if (!isCore && (!role || !(experince || experience) || !(topicToFocus || topicsToFocus))) {
@@ -46,30 +66,44 @@ exports.createSession = async (req , res ) => {
         const sessionFormat = ['descriptive', 'mcq'].includes(questionFormat) ? questionFormat : 'descriptive';
         const userId = req.user.id;
 
-        const session = await Session.create ({
-            userId,
-            role: isCore ? 'Core Subjects' : role,
-            experience: isCore ? 'Core Subjects' : experince || experience,
-            topicsToFocus: sessionTopics,
-            description,
-            type: sessionType,
-            questionFormat: sessionFormat,
-        });
+        if (!Array.isArray(questions)) {
+            return res.status(400).json({ success: false, message: 'Questions must be an array' });
+        }
 
-        await Promise.all(
-            questions.map(async (q) => {
-                await Question.create({
-                    sessionId: session.id,
+        const session = await sequelize.transaction({
+            isolationLevel: Transaction.ISOLATION_LEVELS.READ_COMMITTED,
+        }, async (transaction) => {
+            // Lock the account before counting so concurrent creations see the previous commit.
+            await User.findByPk(userId, { attributes: ['id'], transaction, lock: transaction.LOCK.UPDATE, rejectOnEmpty: true });
+            const count = await Session.count({ where: { userId }, transaction });
+            if (count >= MAX_SAVED_SESSIONS) return null;
+
+            const createdSession = await Session.create({
+                userId,
+                role: isCore ? 'Core Subjects' : role,
+                experience: isCore ? 'Core Subjects' : experince || experience,
+                topicsToFocus: isCore ? coreDomain.trim() : selectedTopics,
+                description,
+                type: sessionType,
+                questionFormat: sessionFormat,
+            }, { transaction });
+
+            await Question.bulkCreate(
+                questions.map((q) => ({
+                    sessionId: createdSession.id,
                     question: q.question,
                     answer: q.answer,
                     difficulty: q.difficulty || 'medium',
                     options: q.options ? JSON.stringify(q.options) : null,
                     correctOption: q.correctOption != null ? q.correctOption : null,
                     subject: q.subject || null,
-                });
-            })
-        );
+                })),
+                { transaction, validate: true },
+            );
+            return createdSession;
+        });
 
+        if (!session) return sessionLimitReached(res);
         return res.status(201).json({ success: true, session: serializeSession(session) });
 
     } catch(error){
