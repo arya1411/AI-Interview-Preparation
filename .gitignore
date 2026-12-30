@@ -34,3 +34,7 @@ backend/dist
 /Backend/.dockerignore
 /Frontend/.dockerignore
 /Frontend/Caddyfile
+
+# Generated Brag output
+/brag-output/
+/brag-output-*/

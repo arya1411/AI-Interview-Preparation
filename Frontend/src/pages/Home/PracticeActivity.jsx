@@ -71,7 +71,7 @@ export default function PracticeActivity({ revision }) {
     <section aria-labelledby="practice-activity-title" className="mb-8 border border-neutral-200 bg-white p-4 dark:border-neutral-800 dark:bg-neutral-950 sm:mb-10 sm:p-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 id="practice-activity-title" className="text-sm font-bold uppercase tracking-widest text-black dark:text-white">
+          <h2 id="practice-activity-title" tabIndex={-1} className="scroll-mt-24 text-sm font-bold uppercase tracking-widest text-black dark:text-white">
             Practice Activity
           </h2>
           <p className="mt-1 text-xs text-neutral-600 dark:text-neutral-400">Daily activity in UTC</p>
